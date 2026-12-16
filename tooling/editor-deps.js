@@ -1,0 +1,6 @@
+export { basicSetup } from 'codemirror'
+export { EditorState, StateField, Text } from '@codemirror/state'
+export { Decoration, EditorView, keymap } from '@codemirror/view'
+export { StreamLanguage } from '@codemirror/language'
+export { indentWithTab } from '@codemirror/commands'
+export { strToU8, zipSync } from 'fflate'

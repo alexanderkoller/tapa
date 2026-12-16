@@ -1,0 +1,8 @@
+[package]
+name = "typdoc"
+version = "0.1.0"
+entrypoint = "lib.typ"
+compiler = "0.15.0"
+authors = ["Alexander Koller"]
+license = "MIT"
+description = "Publish ordinary Typst manuals with Tidy references as static sites."

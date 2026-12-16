@@ -1,0 +1,33 @@
+[package]
+name = "typdoc"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Build and optimize Typst documentation bundles"
+
+[dependencies]
+anyhow = "1"
+typst = "=0.15.1"
+typst-kit = {version = "=0.15.1", features = ["embedded-fonts","system-files","datetime","system-downloader","scan-fonts"]}
+typst-bundle = "=0.15.1"
+typst-pdf = "=0.15.1"
+typst-svg = "=0.15.1"
+comemo = "0.5"
+typst-layout = "=0.15.1"
+flate2 = "1"
+roxmltree = "0.21"
+quick-xml = "0.41"
+include_dir = "0.7"
+semver = "1"
+toml = "1"
+tiny_http = "0.12"
+terminal_size = "0.4"
+unicode-width = "0.2"
+serde_json = "1"
+tempfile = "3"
+clap = {version="4", features=["derive"]}
+[profile.dev]
+debug = 0
+
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
