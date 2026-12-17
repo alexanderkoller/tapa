@@ -172,7 +172,18 @@ test('long signatures, tables and running examples stay inside the page across b
       })
       if (overflow.length) issues.push({ route, width, overflow })
       const narrow = width <= 600 || (width > 820 && width <= 980)
-      assert.equal(await page.locator('figure svg:visible').getAttribute('width'), narrow ? '240pt' : '440pt')
+      const pictures = page.locator('figure :is(.preview-wide, .preview-narrow) > svg:visible')
+      assert.equal(await pictures.count(), route === 'index.html' ? 2 : 1)
+      for (const picture of await pictures.all()) {
+        assert.equal(await picture.getAttribute('width'), narrow ? '240pt' : '440pt')
+        // Measure the artwork itself. A fixed height can shrink it inside a full-width SVG.
+        const gap = await picture.evaluate(svg => {
+          const style = getComputedStyle(svg)
+          const available = svg.parentElement.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          return available - svg.viewBox.baseVal.width * svg.getScreenCTM().a
+        })
+        assert(Math.abs(gap) < 1, `${route} at ${width}px leaves ${gap}px unused`)
+      }
     }
   }
   assert.deepEqual(issues, [])

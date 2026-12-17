@@ -1,4 +1,4 @@
-#import "/package/lib.typ": manual, example, api, reference
+#import "/package/lib.typ": manual, example, api, reference, preview
 #import "@preview/tidy:0.4.3"
 
 #let release = sys.inputs.at("edition", default: "dev") == "1.0.0"
@@ -25,6 +25,11 @@
 Read the *scale* before recording each point. See @details.
 
 #example("#circle(radius: 8pt, fill: ink)", template: "#let ink = navy\n// example", preview: true)
+
+// Exercise Typst's inline frame dimensions alongside CLI-rendered examples.
+#context if target() == "html" {
+  figure(preview[Short reference.])
+}
 
 #let paragraph = [Record the location, time and distance for each sample. Keep the original reading in your field notes.]
 #for i in range(5) [#paragraph #parbreak()]
