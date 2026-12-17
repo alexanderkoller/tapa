@@ -23,11 +23,11 @@ fn catalog(out: &Path) -> Value {
 fn release_order_and_failure_recovery() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
-    let out = dir.join("docs");
-    let site = dir.join("site.typ");
+    let out = dir.join("web");
+    let site = dir.join("manual.typ");
     fs::write(
         &site,
-        r#"#document("index.html")[Edition #sys.inputs.edition]"#,
+        r#"#context if target() == "bundle" { document("index.html")[Edition #sys.inputs.edition] } else { [PDF] }"#,
     )
     .unwrap();
     let html = |file: &str| fs::read_to_string(out.join(file)).unwrap();
@@ -42,7 +42,7 @@ fn release_order_and_failure_recovery() {
     assert_eq!(html("0.9.0/index.html"), initial);
     fs::write(
         &site,
-        r#"#document("index.html")[Revised #sys.inputs.edition]"#,
+        r#"#context if target() == "bundle" { document("index.html")[Revised #sys.inputs.edition] } else { [PDF] }"#,
     )
     .unwrap();
     build(dir, &["--release", "0.9.0"], true);
@@ -69,20 +69,20 @@ fn release_manifest_and_output_guard() {
     let dir = tmp.path();
     fs::create_dir(dir.join("manual")).unwrap();
     fs::write(
-        dir.join("manual/site.typ"),
-        r#"#document("index.html")[Version #sys.inputs.version]"#,
+        dir.join("manual/manual.typ"),
+        r#"#context if target() == "bundle" { document("index.html")[Version #sys.inputs.version] } else { [PDF] }"#,
     )
     .unwrap();
     fs::write(dir.join("typst.toml"), "[package]\nversion = \"2.1.0\"").unwrap();
-    build(dir, &["manual/site.typ", "--release", "2.0.0"], false);
-    assert!(!dir.join("docs").exists());
-    fs::create_dir(dir.join("docs")).unwrap();
-    fs::write(dir.join("docs/user.md"), "keep").unwrap();
-    build(dir, &["manual/site.typ", "--release"], false);
-    assert!(dir.join("docs/user.md").exists());
+    build(dir, &["manual/manual.typ", "--release", "2.0.0"], false);
+    assert!(!dir.join("web").exists());
+    fs::create_dir(dir.join("web")).unwrap();
+    fs::write(dir.join("web/user.md"), "keep").unwrap();
+    build(dir, &["manual/manual.typ", "--release"], false);
+    assert!(dir.join("web/user.md").exists());
     build(
         dir,
-        &["manual/site.typ", "--release", "--out", "public"],
+        &["manual/manual.typ", "--release", "--out", "public"],
         true,
     );
     assert!(
@@ -98,7 +98,7 @@ fn shared_theme_and_edition_specific_examples() {
     let out = tmp.path();
     let build = |args: &[&str]| {
         let output = Command::new(env!("CARGO_BIN_EXE_typdoc"))
-            .args(["build", "examples/minimal/site.typ", "--out"])
+            .args(["build", "examples/minimal/manual.typ", "--out"])
             .arg(out)
             .args(args)
             .output()
@@ -109,7 +109,7 @@ fn shared_theme_and_edition_specific_examples() {
             String::from_utf8_lossy(&output.stderr)
         );
     };
-    build(&["--release", "1.2.0", "--playground"]);
+    build(&["--release", "1.2.0"]);
     let release = out.join("1.2.0/api/tile/index.html");
     let html = fs::read_to_string(&release).unwrap();
     assert!(html.contains("../../../_typdoc/site.js") && html.contains("data-edition=\"1.2.0\""));
@@ -132,5 +132,13 @@ fn shared_theme_and_edition_specific_examples() {
     assert!(out.join("_typdoc/runtime/editor.js").exists());
     assert!(out.join("1.2.0/runtime/sources.json.gz").exists());
     assert!(!out.join("1.2.0/runtime/editor.js").exists());
+    assert!(out.join("dev/runtime/sources.json.gz").is_file());
+    assert!(html.contains(r#"data-playground="true""#));
+    build(&["--no-playground"]);
     assert!(!out.join("dev/runtime").exists());
+    assert!(out.join("_typdoc/runtime/editor.js").is_file());
+    assert_eq!(
+        html,
+        fs::read_to_string(out.join("1.2.0/api/tile/index.html")).unwrap()
+    );
 }

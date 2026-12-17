@@ -10,13 +10,12 @@ use std::{
 };
 use tempfile::TempDir;
 
-const SINGLE: &str = "typdoc v1\n";
 const EDITION: &str = "typdoc edition v1\n";
 const ARCHIVE: &str = "typdoc editions v1\n";
 
 pub struct Publication {
     output: PathBuf,
-    edition: Option<String>,
+    edition: String,
     // Watch reads the published archive but serves its own temporary tree.
     archive: PathBuf,
 }
@@ -55,48 +54,32 @@ fn release_name(site: &Path, requested: Option<String>) -> Result<String> {
 }
 
 impl Publication {
-    pub fn standalone(output: &Path) -> Self {
-        Self {
-            output: output.into(),
-            archive: output.into(),
-            edition: None,
-        }
-    }
     pub fn build(site: &Path, output: &Path, release: Option<Option<String>>) -> Result<Self> {
         let name = match release {
             Some(requested) => release_name(site, requested)?,
             None => "dev".into(),
         };
         Ok(Self {
-            edition: Some(name),
-            ..Self::standalone(output)
+            edition: name,
+            output: output.into(),
+            archive: output.into(),
         })
     }
     pub fn preview(output: &Path, archive: &Path) -> Self {
         Self {
             output: output.into(),
             archive: archive.into(),
-            edition: Some("dev".into()),
+            edition: "dev".into(),
         }
     }
-    pub fn edition(&self) -> Option<&str> {
-        self.edition.as_deref()
+    pub fn edition(&self) -> &str {
+        &self.edition
     }
     pub fn edition_dir(&self, base: &Path) -> PathBuf {
-        match self.edition() {
-            Some(name) => base.join(name),
-            None => base.to_owned(),
-        }
+        base.join(&self.edition)
     }
     pub fn previous(&self) -> PathBuf {
         self.edition_dir(&self.output)
-    }
-    fn marker(&self) -> &'static str {
-        if self.edition.is_some() {
-            ARCHIVE
-        } else {
-            SINGLE
-        }
     }
 
     pub fn stage(&self) -> Result<TempDir> {
@@ -106,7 +89,7 @@ impl Publication {
                 && !dir.join(".git").exists()
                 && (!dir.exists()
                     || fs::read_dir(dir)?.next().is_none()
-                    || fs::read_to_string(dir.join(".typdoc")).is_ok_and(|s| s == self.marker())),
+                    || fs::read_to_string(dir.join(".typdoc")).is_ok_and(|s| s == ARCHIVE)),
             "{} must be empty or a matching typdoc build directory. Choose a dedicated directory with --out",
             dir.display()
         );
@@ -118,14 +101,10 @@ impl Publication {
         Ok(tempfile::tempdir_in(parent)?)
     }
 
-    pub fn commit(&self, stage: TempDir, editor: bool) -> Result<()> {
+    pub fn commit(&self, stage: TempDir) -> Result<()> {
         let root = stage.path();
-        if let Some(name) = self.edition() {
-            self.assemble(root, name)?;
-        } else if editor {
-            crate::examples::install_runtime(root, None)?;
-        }
-        fs::write(root.join(".typdoc"), self.marker())?;
+        self.assemble(root, &self.edition)?;
+        fs::write(root.join(".typdoc"), ARCHIVE)?;
         if !self.output.exists() {
             return Ok(fs::rename(root, &self.output)?);
         }

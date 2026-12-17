@@ -2,7 +2,37 @@
 #import "@preview/datify:0.1.4": custom-date-format
 #import "lib.typ": * // current version of Pergamon
 #let dev = pergamon-dev
-#import "/package/lib.typ" as manual
+#import "/package/lib.typ" as typdoc
+
+#let pkg = toml("typst.toml").package
+#let development = sys.inputs.at("edition", default: "dev") == "dev"
+#context if target() == "bundle" {
+  asset("pergamon-altar.svg", read("pergamon-altar.svg", encoding: none))
+}
+#show: typdoc.manual.with(
+  title: "Pergamon",
+  introduction: context {
+    html.elem("img", attrs: (src: "pergamon-altar.svg", alt: ""))
+    html.elem("small", if development { "Unreleased development manual" } else { "Typst package manual · v" + pkg.version })
+    html.elem("h1")[Pergamon]
+    html.elem("p", pkg.description)
+  },
+)
+#show: body => context {
+  if target() == "html" {
+    show v: none
+    show h: none
+    show align: it => it.body
+    show place: none
+    show link: it => {
+      let prefix = pkg.repository + "/blob/"
+      if not development and type(it.dest) == str and it.dest.starts-with(prefix + "main/") {
+        link(it.dest.replace(prefix + "main/", prefix + pkg.version + "/"), it.body)
+      } else { it }
+    }
+    body
+  } else { body }
+}
 
 #let darkblue = blue.darken(20%)
 #show link: set text(fill: darkblue)
@@ -16,8 +46,6 @@
 
 #let date = custom-date-format(datetime.today(), "DD Month YYYY", "en")
 #let version = sys.inputs.at("version", default: toml("typst.toml").package.version)
-#let development = sys.inputs.at("edition", default: "dev") == "dev"
-
 #let bibtypst = "Pergamon"
 #let pergamon = bibtypst
 #let biblatex = "BibLaTeX"
@@ -63,7 +91,7 @@
 }
 ```
 #let collection-bib = (example-bib, article-bib.text, book-bib.text).join("\n\n")
-#let example(source, bib: example-bib, show-bib: false) = manual.example(
+#let example(source, bib: example-bib, show-bib: false) = typdoc.example(
   raw(source.text.replace("#import " + repr("lib.typ"), "#import " + repr(example-import)), lang: "typ", block: true),
   files: ("bibliography.bib": bib),
   display: if show-bib { "bibliography.bib" },
@@ -162,7 +190,7 @@ see also #link("https://github.com/alexanderkoller/pergamon/blob/main/example.pd
 
 
 #figure(
-  manual.preview[
+  typdoc.preview[
     #set align(left)
 
     #eval(example-body, mode: "markup", scope: example-scope)
@@ -279,13 +307,13 @@ Entry type aliases are resolved as in #biblatex (e.g. `software` to `misc`).
 ```
 
 #figure(
-  manual.preview[
+  typdoc.preview[
     #set align(left)
     #refsection(style: numeric-style())[
       ... some text here ... #cite("bender20:_climb_nlu")
       #v(-1em)
 
-      #eval(manual.split-example(example-reference.text).excerpt, mode: "markup", scope: example-scope)
+      #eval(typdoc.split-example(example-reference.text).excerpt, mode: "markup", scope: example-scope)
     ]
   ],
   placement: top,
@@ -350,7 +378,7 @@ For example, this style prints “Bender and Koller `[2020]`” for a textual ci
 
 
 #figure(
-  manual.preview[
+  typdoc.preview[
     #set align(left)
 
     #refsection(style: alphabetic-style())[
@@ -368,7 +396,7 @@ For example, this style prints “Bender and Koller `[2020]`” for a textual ci
 
 
 #figure(
-  manual.preview[
+  typdoc.preview[
     #set align(left)
 
     #refsection(style: authoryear-style())[
@@ -385,7 +413,7 @@ For example, this style prints “Bender and Koller `[2020]`” for a textual ci
 ) <fig:example-authoryear>
 
 
-#show: manual.define-example(
+#show: typdoc.define-example(
   "citation-example",
   library: example-import,
   files: ("bibliography.bib": example-bib),
@@ -500,13 +528,13 @@ these formatting functions.
 ```
 
 #figure(
-  manual.preview[
+  typdoc.preview[
     #set align(left)
     #refsection(style: authoryear-style())[
       ... some text here ... #cite("bender20:_climb_nlu")
       #v(-1em)
 
-      #eval(manual.split-example(example-acl.text).excerpt, mode: "markup", scope: example-scope)
+      #eval(typdoc.split-example(example-acl.text).excerpt, mode: "markup", scope: example-scope)
     ]
   ],
   placement: top,
@@ -825,7 +853,7 @@ highlight my name in a reference, I could use the following call:
 ]
 
 #figure(
-  manual.preview[
+  typdoc.preview[
     #set align(left)
     #refsection(style: authoryear-style())[
       #hide[
@@ -835,7 +863,7 @@ highlight my name in a reference, I could use the following call:
 
       #print-bibliography(
         title: none,
-        format-reference: eval(manual.split-example(example-author.text).excerpt, scope: example-scope),
+        format-reference: eval(typdoc.split-example(example-author.text).excerpt, scope: example-scope),
       )
     ]
   ],
@@ -1138,7 +1166,7 @@ This will place a marker before each reference with the "highlight" keyword, and
 all other references unchanged.
 
 #figure(
-  manual.preview[
+  typdoc.preview[
     #set align(left)
     #refsection(style: authoryear-style())[
       #hide[
@@ -1146,7 +1174,7 @@ all other references unchanged.
       ]
       #v(-2em)
 
-      #eval(manual.split-example(example-highlight.text).excerpt, mode: "markup", scope: example-scope + (
+      #eval(typdoc.split-example(example-highlight.text).excerpt, mode: "markup", scope: example-scope + (
         print-bibliography: print-bibliography.with(title: none),
       ))
     ]
@@ -1245,7 +1273,7 @@ The rest of the dictionary is split into sections:
 
 
 #figure(
-manual.code(
+typdoc.code(
 ```json
 (
   entry_type: "inproceedings",
@@ -1345,7 +1373,7 @@ By default, `n` ignores prefixes, so `van Gennep` sorts under `Gennep`. Pass `us
 
 
 
-#manual.api[
+#typdoc.api[
 = API Reference
 <sec:package-doc>
 
@@ -1359,7 +1387,7 @@ These are functions implementing the base functionality of #bibtypst, such as `c
 
 #v(1em)
 #let docs = tidy.parse-module(read("src/bibtypst.typ"), scope: scope)
-#manual.reference(
+#typdoc.reference(
   docs,
   break-param-descriptions: true,
   show-outline: false,
@@ -1374,7 +1402,7 @@ Here we explain the builtin reference style.
 #v(1em)
 
 #let style-docs = tidy.parse-module(read("src/reference-styles.typ"), scope: scope)
-#manual.reference(style-docs, show-outline: false, break-param-descriptions: true)
+#typdoc.reference(style-docs, show-outline: false, break-param-descriptions: true)
 
 
 == Builtin citation styles
@@ -1384,7 +1412,7 @@ Here we explain the builtin citation styles.
 #v(1em)
 
 #let style-docs = tidy.parse-module(read("src/citation-styles.typ"), scope: scope)
-#manual.reference(style-docs, show-outline: false, break-param-descriptions: true)
+#typdoc.reference(style-docs, show-outline: false, break-param-descriptions: true)
 
 
 == Style bundles
@@ -1395,7 +1423,7 @@ The following functions construct style bundles and provide the
 #v(1em)
 
 #let x = tidy.parse-module(read("src/style-bundles.typ"), scope: scope)
-#manual.reference(x, show-outline: false)
+#typdoc.reference(x, show-outline: false)
 
 
 == Utility functions
@@ -1406,13 +1434,13 @@ You might also look at the functions that #link("https://github.com/alexanderkol
 in customizing or defining styles.
 
 #let x = tidy.parse-module(read("src/bib-util.typ"), scope: scope)
-#manual.reference(x, show-outline: false)
+#typdoc.reference(x, show-outline: false)
 
 #let x = tidy.parse-module(read("src/names.typ"), scope: scope)
-#manual.reference(x, show-outline: false)
+#typdoc.reference(x, show-outline: false)
 
 #let x = tidy.parse-module(read("src/bibstrings.typ"), scope: scope)
-#manual.reference(x, show-outline: false)
+#typdoc.reference(x, show-outline: false)
 
 
 #llm-content[
@@ -1426,7 +1454,7 @@ your function, with the default English month names.
 ]
 
 #let x = tidy.parse-module(read("src/dates.typ"), scope: scope)
-#manual.reference(x, show-outline: false)
+#typdoc.reference(x, show-outline: false)
 
 ]
 
@@ -1457,7 +1485,7 @@ a slightly different syntax than in standard #biblatex.
 
 In #biblatex, you declare strings as follows:
 
-#manual.code(
+#typdoc.code(
 ```bibtex
 @string{anch-ie = {Angew.~Chem. Int.~Ed.}}
 @string{cup     = {Cambridge University Press}}
@@ -1467,7 +1495,7 @@ In #biblatex, you declare strings as follows:
 
 By contrast, declare them as follows in #pergamon:
 
-#manual.code(
+#typdoc.code(
 ```bibtex
 @string{
   anch-ie = {Angew.~Chem. Int.~Ed.},

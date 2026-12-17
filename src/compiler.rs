@@ -79,14 +79,11 @@ impl Compiler {
         ids.filter_map(|id| loader.resolve(id).ok()).collect()
     }
 
-    pub fn inputs(&mut self, previews: Dict, edition: Option<&str>, playground: bool) {
+    pub fn inputs(&mut self, previews: Dict, edition: &str, playground: bool) {
         let mut inputs = Dict::new();
-        if let Some(name) = edition {
-            inputs.insert("edition".into(), Value::Str(name.into()));
-            inputs.insert("typdoc-versioned".into(), Value::Bool(true));
-            if name != "dev" {
-                inputs.insert("version".into(), Value::Str(name.into()));
-            }
+        inputs.insert("edition".into(), Value::Str(edition.into()));
+        if edition != "dev" {
+            inputs.insert("version".into(), Value::Str(edition.into()));
         }
         inputs.insert("typdoc-playground".into(), Value::Bool(playground));
         if !previews.is_empty() {

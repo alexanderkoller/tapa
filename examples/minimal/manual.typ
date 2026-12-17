@@ -1,6 +1,6 @@
 #import "@preview/tidy:0.4.3"
 #import "/package/lib.typ": reference, manual
-#show: manual
+#show: manual.with(title: "Shapes", css: read("custom.css"))
 
 = A row of tiles
 

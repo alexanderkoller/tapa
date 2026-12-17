@@ -52,7 +52,7 @@ pub fn run(site: PathBuf, options: BuildOptions, port: u16) -> Result<()> {
     let status = live.clone();
     let temp = tempfile::Builder::new().prefix("typdoc-watch-").tempdir()?;
     let out = temp.path().join("preview");
-    let archive = options.out.clone().unwrap_or_else(|| "docs".into());
+    let archive = options.out.clone();
     let publication = crate::versions::Publication::preview(&out, &archive);
 
     thread::spawn(move || {
@@ -67,9 +67,6 @@ pub fn run(site: PathBuf, options: BuildOptions, port: u16) -> Result<()> {
             paths.extend(project.cache.editor_paths());
             paths.push(site.clone());
             paths.push(archive.join("_typdoc/versions.json"));
-            if let Some(pdf) = &options.pdf {
-                paths.push(pdf.into());
-            }
             // Keep the previous dependency list on errors, since an early
             // failure can stop Typst before it has loaded the rest.
             let edited = changed(&inputs)

@@ -9,16 +9,6 @@ pub fn bind(port: u16) -> Result<Server> {
     Ok(server)
 }
 
-pub fn serve(root: &Path, port: u16) -> Result<()> {
-    anyhow::ensure!(
-        root.join(".typdoc").is_file(),
-        "serve a typdoc build directory"
-    );
-    let server = bind(port)?;
-    crate::report::preview(server.server_addr().to_ip().unwrap());
-    listen(&server, root, None)
-}
-
 fn inject(html: String, revision: u64) -> Response<std::io::Cursor<Vec<u8>>> {
     let script = include_str!("reload.js").replace("REVISION", &revision.to_string());
     let html = html.replacen("</body>", &format!("<script>{script}</script></body>"), 1);

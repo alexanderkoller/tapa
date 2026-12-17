@@ -17,38 +17,21 @@ use typst_layout::PagedDocument;
 use versions::Publication;
 
 #[derive(Parser)]
-#[command(about = "Compile a Typst documentation bundle and verify its examples")]
-struct Args {
-    #[command(subcommand)]
-    command: Option<Command>,
-    /// Bundle entry point relative to the project root (current directory).
-    site: Option<PathBuf>,
-    /// Serve the output on localhost. Omit the site to preview an existing build.
-    #[arg(long)]
-    serve: Option<u16>,
-    #[command(flatten)]
-    options: BuildOptions,
-}
-
-#[derive(clap::Subcommand)]
+#[command(
+    about = "Build a website and PDF from one Typst manual",
+    disable_help_subcommand = true
+)]
 enum Command {
     /// Publish development docs or a versioned release.
     Build {
-        #[arg(default_value = "site.typ")]
-        site: PathBuf,
         /// Publish VERSION, or read the package version from typst.toml.
         #[arg(long, value_name="VERSION", num_args=0..=1)]
         release: Option<Option<String>>,
-        /// Serve the published site on localhost.
-        #[arg(long)]
-        serve: Option<u16>,
         #[command(flatten)]
         options: BuildOptions,
     },
-    /// Build and serve a site, then rebuild and reload when its inputs change.
+    /// Preview the website and PDF locally and refresh both on edits.
     Watch {
-        #[arg(default_value = "site.typ")]
-        site: PathBuf,
         #[arg(long, default_value_t = 8798)]
         port: u16,
         #[command(flatten)]
@@ -61,15 +44,17 @@ struct BuildOptions {
     /// Include processing details and all Typst warnings.
     #[arg(short, long)]
     verbose: bool,
-    /// Compile this Typst file into manual.pdf.
-    #[arg(long)]
-    pdf: Option<String>,
-    /// Site directory (docs for build/watch, dist for a standalone export).
-    #[arg(short, long)]
-    out: Option<PathBuf>,
-    /// Let readers edit and run examples in the browser.
-    #[arg(long)]
+    /// Typst source (defaults to manual.typ or <package-name>.typ).
+    manual: Option<PathBuf>,
+    /// Publication directory. Watch only reads existing releases here.
+    #[arg(short, long, default_value = "web")]
+    out: PathBuf,
+    /// Omit the live editor and its bundled dependencies for this edition.
+    #[arg(long = "no-playground", id = "no_playground", action = clap::ArgAction::SetFalse)]
     playground: bool,
+    // Preserve existing build scripts that explicitly enabled the editor.
+    #[arg(long = "playground", hide = true, conflicts_with = "no_playground")]
+    legacy_playground: bool,
     /// Embed illustrations directly in HTML so they work without JavaScript.
     #[arg(long)]
     inline: bool,
@@ -81,50 +66,49 @@ fn gzip(data: &[u8]) -> Result<Vec<u8>> {
     Ok(encoder.finish()?)
 }
 
+impl BuildOptions {
+    fn source(&self) -> Result<PathBuf> {
+        if let Some(path) = &self.manual {
+            return Ok(path.clone());
+        }
+        let manual = PathBuf::from("manual.typ");
+        if manual.is_file() {
+            return Ok(manual);
+        }
+        if Path::new("typst.toml").is_file() {
+            let manifest = fs::read_to_string("typst.toml")?.parse::<toml::Table>()?;
+            if let Some(name) = manifest
+                .get("package")
+                .and_then(|p| p.get("name"))
+                .and_then(|n| n.as_str())
+            {
+                let package = PathBuf::from(format!("{name}.typ"));
+                if package.is_file() {
+                    return Ok(package);
+                }
+            }
+        }
+        anyhow::bail!("No manual found. Create manual.typ or pass the Typst file as an argument.")
+    }
+}
+
 fn main() -> Result<()> {
-    let args = Args::parse();
-    let (site, options, port, release, versioned) = match args.command {
-        Some(Command::Watch {
-            site,
-            port,
-            options,
-        }) => return watch::run(site, options, port),
-        Some(Command::Build {
-            site,
-            release,
-            serve,
-            options,
-        }) => (Some(site), options, serve, release, true),
-        None => (args.site, args.options, args.serve, None, false),
-    };
-    let default =
-        if versioned || (site.is_none() && Path::new("docs/_typdoc/versions.json").is_file()) {
-            "docs"
-        } else {
-            "dist"
-        };
-    let out = options.out.clone().unwrap_or_else(|| default.into());
-    if let Some(site) = site {
-        let start = std::time::Instant::now();
-        let publication = if versioned {
-            Publication::build(&site, &out, release)?
-        } else {
-            Publication::standalone(&out)
-        };
-        Project::new(site, options.verbose)?
-            .build(&options, &publication)?
-            .success(start.elapsed(), false);
-        println!(
-            "Site written to {}",
-            publication.edition_dir(&out).display()
-        );
-    } else if port.is_none() {
-        anyhow::bail!("provide a site or use typdoc build, watch or --serve PORT");
+    match Command::parse() {
+        Command::Watch { port, options } => watch::run(options.source()?, options, port),
+        Command::Build { options, release } => {
+            let start = std::time::Instant::now();
+            let source = options.source()?;
+            let publication = Publication::build(&source, &options.out, release)?;
+            Project::new(source, options.verbose)?
+                .build(&options, &publication)?
+                .success(start.elapsed(), false);
+            println!(
+                "Site and PDF written to {}",
+                publication.edition_dir(&options.out).display()
+            );
+            Ok(())
+        }
     }
-    if let Some(port) = port {
-        serve::serve(&out, port)?;
-    }
-    Ok(())
 }
 
 struct Project {
@@ -167,7 +151,9 @@ impl Project {
         compiler.inputs(Default::default(), publication.edition(), args.playground);
         self.examples.reset();
         report::stage("Building the documentation");
-        let bundle: Bundle = compiler.compile(&self.entry)?;
+        let bundle: Bundle = compiler
+            .compile(&self.entry)
+            .context("building the website (use #show: manual after importing typdoc)")?;
         let files =
             typst_bundle::export(&bundle, &Default::default()).map_err(|e| anyhow!("{e:?}"))?;
         let stage = publication.stage()?;
@@ -192,21 +178,20 @@ impl Project {
         } else {
             Default::default()
         };
-        if let Some(pdf) = &args.pdf {
+        {
             report::stage("Creating the PDF");
             compiler.inputs(previews.pdf, publication.edition(), args.playground);
-            let doc: PagedDocument = compiler.compile(pdf)?;
+            let doc: PagedDocument = compiler.compile(&self.entry)?;
             let bytes = typst_pdf::pdf(&doc, &Default::default()).map_err(|e| anyhow!("{e:?}"))?;
             fs::write(out.join("manual.pdf"), bytes)?;
         }
         report::stage("Preparing illustrations");
         svg::optimize(&out, args.inline, &previews.html, args.verbose)?;
-        publication.commit(stage, previews.editor.is_some())?;
+        publication.commit(stage)?;
         self.cache.editor = previews.editor;
         Ok(report::Build {
             pages,
             examples: previews.count,
-            pdf: args.pdf.is_some(),
         })
     }
 }

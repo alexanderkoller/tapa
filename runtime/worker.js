@@ -35,9 +35,10 @@ async function setup(directory) {
     loadCompiler(),
     initRenderer({ module_or_path: './typst_ts_renderer_bg.wasm' }),
     readJSON(directory + 'sources.json.gz'),
-    ...['Regular', 'Italic', 'Bold', 'BoldItalic'].map((weight) =>
-      read('./fonts/LibertinusSerif-' + weight + '.otf'),
-    ),
+    ...['Regular', 'Italic', 'Bold', 'BoldItalic'].map(weight =>
+      read('./fonts/LibertinusSerif-' + weight + '.otf')),
+    ...['', '-Bold', '-Oblique', '-BoldOblique'].map(suffix =>
+      read('./fonts/DejaVuSansMono' + suffix + '.ttf')),
   ])
   postMessage({ progress: null })
   const builder = new TypstCompilerBuilder()
@@ -45,21 +46,34 @@ async function setup(directory) {
   for (const font of fonts) await builder.add_raw_font(font)
   const compiler = await builder.build()
   for (const [path, content] of Object.entries(files)) {
-    if (content === null) compiler.map_shadow(path, await read(directory + 'assets' + path))
-    else compiler.add_source(path, content)
+    if (content === null) files[path] = await read(directory + 'assets' + path)
+    restore(path)
+  }
+  function restore(path) {
+    const source = files[path]
+    if (typeof source === 'string') compiler.add_source(path, source)
+    else if (source) compiler.map_shadow(path, source)
+    else compiler.unmap_shadow(path)
   }
   const renderer = new TypstRenderer()
   postMessage({ ready: true })
-  return { compiler, renderer, engine, graphics, imports }
+  return { compiler, renderer, engine, graphics, imports, restore, overlays: new Set() }
 }
 
 let ready
 onmessage = async ({ data: { id, entry, files, directory } }) => {
   try {
     ready ??= setup(directory)
-    const { compiler, renderer, engine, graphics, imports } = await ready
+    const { compiler, renderer, engine, graphics, imports, restore, overlays } = await ready
     const start = performance.now()
+    // A worker serves multiple projects. Remove the last project's inputs
+    // and restore any edition assets that they temporarily shadowed.
+    for (const path of overlays) {
+      if (!(path in files)) restore(path)
+    }
+    overlays.clear()
     for (const [path, content] of Object.entries(files)) {
+      overlays.add(path)
       let text = content
       if (path.endsWith('.typ')) {
         for (const [spec, dest] of Object.entries(imports)) {

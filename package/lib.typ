@@ -2,22 +2,46 @@
 
 #import "@preview/zebraw:0.5.5" as _zebraw
 
-/// Render a standalone code block with the default paged highlighter.
+// Paged-only compilers (including the playground) may omit the HTML API.
+#let _target = if "target" in std { target } else { () => "paged" }
+
+/// Display a code block without running it. The PDF uses Zebraw for syntax
+/// highlighting. The website uses the original raw block.
+///
+/// Display a call to `tile` even when the manual has no definition of
+/// `tile`. The source is a raw block, so Typst leaves the call unevaluated.
+///
+/// ```typdoc
+/// #code(raw("#tile(size: 24pt)", lang: "typ", block: true))
+/// ```
 /// -> content
-#let code(source) = context {
-  if target() == "html" { source } else { _zebraw.zebraw(source, lang: false) }
+#let code(
+  /// A raw code block with its highlighting language.
+  source,
+) = context {
+  if _target() == "html" { source } else { _zebraw.zebraw(source, lang: false) }
 }
 
-/// Render a manual listing using native HTML code or the PDF highlighter.
+/// Typeset an illustration using the definitions in the manual. The website
+/// gets a wide and a narrow rendering. The PDF places the content in a box.
+///
+/// Here the illustration uses the same side length as the surrounding text.
+///
+/// ```typdoc
+/// #let side = 18pt
+/// A square with side length #side.
+/// #preview(inset: 4pt)[#square(size: side, fill: teal)]
+/// ```
 /// -> content
-#let listing(highlighter, source, lang: false) = context {
-  if target() == "html" { source } else { highlighter(source, lang: lang) }
-}
-
-/// Preserve Typst's paged layout inside the web edition's example figures.
-/// -> content
-#let preview(body, stroke: 1pt, inset: 6pt) = context {
-  if target() == "html" {
+#let preview(
+  /// Content to typeset in the current document context.
+  body,
+  /// Border of the printed illustration.
+  stroke: 1pt,
+  /// Space inside the printed border.
+  inset: 6pt,
+) = context {
+  if _target() == "html" {
     for (class, width) in (("wide", 440pt), ("narrow", 240pt)) {
       html.elem("div", attrs: (class: "preview-" + class),
         html.frame(block(width: width, inset: 3pt, body)))
@@ -26,10 +50,10 @@
 }
 
 // The default variable style uses a stack, which drops its link target in HTML.
-#let base = tidy.styles.default
+#let _base = tidy.styles.default
 #let web-style = (
-  show-outline: base.show-outline,
-  show-type: base.show-type,
+  show-outline: _base.show-outline,
+  show-type: _base.show-type,
   show-parameter-list: (fn, style-args: (:)) => html.elem("div", attrs: (class: "signature"), {
     raw(fn.name + "(")
     for (i, (name, info)) in fn.args.pairs().enumerate() {
@@ -39,6 +63,12 @@
         link(label(style-args.label-prefix + fn.name + "." + name.trim(".")), arg)
       } else { arg }
       if "types" in info { [: #info.types.join(" | ")] }
+      if "default" in info {
+        let value = info.default
+        let short = value.len() <= 32 and not value.contains("\n")
+        if "types" in info { [ = ] } else { [: ] }
+        raw(if short { value } else { "…" })
+      }
     }
     raw(")")
     if fn.at("return-types", default: none) != none { [ → #fn.return-types.join(" | ")] }
@@ -51,9 +81,9 @@
     #body
     #if show-default [#parbreak() Default: #raw(default, lang: "typc")]
   ]),
-  show-reference: base.show-reference,
-  show-example: base.show-example,
-  show-function: (fn, args) => html.elem("section", attrs: (class: "function"), base.show-function(fn, args)),
+  show-reference: _base.show-reference,
+  show-example: _base.show-example,
+  show-function: (fn, args) => html.elem("section", attrs: (class: "function"), _base.show-function(fn, args)),
   show-variable: (item, args) => html.elem("section", attrs: (class: "variable"), [
     #heading(item.name, level: args.first-heading-level + 1)
     #label(args.label-prefix + item.name)
@@ -68,12 +98,24 @@
 
 /// Move this chapter to the website’s API overview, with a page per definition.
 /// The paged manual keeps the chapter in the document flow.
+///
+/// Wrap the heading and introductory text together with the reference
+/// so that all three appear on the API tab.
+///
+/// ```typdoc
+/// #import "@preview/tidy:0.4.3"
+/// #api[
+///   = Shapes reference
+///   All sizes are side lengths.
+///   #reference(tidy.parse-module(read("shapes.typ")), show-outline: false)
+/// ]
+/// ```
 /// -> content
 #let api(
   /// The full reference chapter, including its heading.
   body,
 ) = context {
-  if target() == "html" {
+  if _target() == "html" {
     [#metadata(body) <typdoc-api>]
   } else { body }
 }
@@ -81,9 +123,22 @@
 #let _text(value) = if type(value) == str { value } else { value.text }
 
 /// Split a runnable program into editor source, visible line ranges and a listing.
+/// The result contains `main` without markers, `focus` as inclusive line
+/// ranges starting at 1, and `excerpt` with common indentation removed.
+///
+/// The definition stays in the program, but the listing contains only
+/// the call. The call occupies line 2 after the markers are removed.
+///
+/// ```typdoc
+/// #let parts = split-example(
+///   "#let side = 12pt\n// begin\n#square(size: side)\n// end"
+/// )
+/// #raw(parts.excerpt)
+/// #assert.eq(parts.focus, ((2, 2),))
+/// ```
 /// -> dictionary
 #let split-example(
-  /// Full source with optional standalone // begin and // end lines.
+  /// Full source with optional standalone `// begin` and `// end` lines.
   source,
 ) = {
   let lines = ()
@@ -114,7 +169,18 @@
   (main: lines.join("\n"), focus: focus, excerpt: excerpt)
 }
 
-/// Show an excerpt, retaining the complete project for verification and editing.
+/// Run a complete program and show selected lines to readers. Enclose each
+/// excerpt in standalone `// begin` and `// end` lines. Without markers,
+/// the listing shows the whole program. Supply any imports in the program.
+///
+/// Keep the definition of `side` in the program while showing only the
+/// call to `square`. The result below is the listing that readers see.
+///
+/// ```typdoc
+/// #example(
+///   "#let side = 12pt\n// begin\n#square(size: side)\n// end",
+/// )
+/// ```
 /// -> content
 #let example(
   /// Complete main.typ program as text or a raw block.
@@ -127,7 +193,7 @@
   highlighter: _zebraw.zebraw,
   /// Source highlighting language.
   lang: "typ",
-  /// Request a rendered result in enhanced builds.
+  /// Show the result below the listing when building with the Typdoc CLI.
   preview: false,
 ) = context {
   let program = split-example(_text(source))
@@ -141,7 +207,7 @@
     if type(file) == str { raw(file, block: true) } else { file }
   }
   let key = if preview { json.encode((program.main, inputs)) }
-  if target() == "html" {
+  if _target() == "html" {
     let spec = (main: program.main, focus: program.focus, files: inputs, display: display, preview: key)
     [#metadata(spec) <typdoc-example>]
     let index = query(selector(<typdoc-example>).before(here())).len()
@@ -159,6 +225,17 @@
 }
 
 /// Insert the snippet at the sole standalone marker and preserve indentation.
+///
+/// Inspect the program that a template produces. The two markers enclose
+/// the inserted line so that `split-example` can recover the listing.
+///
+/// ```typdoc
+/// #let program = expand-example(
+///   "#box(stroke: teal)[\n  // example\n]",
+///   "A label",
+/// )
+/// #raw(program, block: true)
+/// ```
 /// -> str
 #let expand-example(
   /// Template as text or a raw block.
@@ -201,12 +278,27 @@
   _rules.update(stack => stack.slice(0, -1))
 }
 
-/// Return a locally scoped show rule for a named executable code fence.
+/// Use as a show rule to run code blocks with a particular name. The rule
+/// applies from its declaration to the end of the enclosing Typst scope.
+///
+/// Define an `accent` block that sets the text color for every snippet.
+/// The listing below omits the setup. When you build a manual with this
+/// rule, Typdoc also renders the line in teal below the listing.
+///
+/// ````typdoc
+/// #show: define-example("accent", library: none,
+///   template: "#set text(fill: teal)\n// example",
+/// )
+///
+/// ```accent
+/// A line in teal.
+/// ```
+/// ````
 /// -> function
 #let define-example(
-  /// Language tag for the fence.
+  /// Name after the opening backticks. Choose a name distinct from `lang`.
   name,
-  /// Program with one standalone // example, or the whole program for an auxiliary file.
+  /// Program with one standalone `// example` line, or the whole program for an auxiliary file.
   template: "// example",
   /// Additional editable files.
   files: (:),
@@ -214,9 +306,10 @@
   file: none,
   /// Language for highlighting the visible source.
   lang: "typ",
-  /// Library imported before the template, or none for a self-contained template.
+  /// Use `auto` to inherit the current example library, a path to import another
+  /// library, or `none` to omit the import.
   library: auto,
-  /// Include the compiled result in enhanced builds.
+  /// Show the compiled result below the listing. Setting this to `false` keeps the compilation check.
   preview: true,
 ) = {
   assert(name != lang, message: "Use a fence name distinct from its highlighting language")
@@ -229,17 +322,6 @@
     _scoped(rule + (library: resolved), body)
   }
 }
-
-/// Enable the default example fence with the documented library in scope.
-/// -> content
-#let manual(
-  /// Document content.
-  body,
-  /// Project-relative library entry point, or none to omit the import.
-  library: "lib.typ",
-  /// Additional files for default examples.
-  files: (:),
-) = define-example("example", library: library, files: files)(body)
 
 // Tidy consumes the built-in example fence itself. Route that callback through
 // the same renderer, leaving an explicit example function in user scope alone.
@@ -256,10 +338,26 @@
   tidy.show-module(doc, style: style, ..opts)
 }
 
-/// Render Tidy documentation for the active export target.
+/// Insert the documented definitions here in the PDF. On the website, insert
+/// links here and generate one page for each documented definition.
+///
+/// Read the documented functions from `shapes.typ` and insert them under
+/// a heading in the guide. The heading stays in the guide on the website.
+///
+/// ```typdoc
+/// #import "@preview/tidy:0.4.3"
+/// #let shapes = tidy.parse-module(read("shapes.typ"))
+/// = Drawing squares
+/// #reference(shapes, show-outline: false)
+/// ```
 /// -> content
-#let reference(doc, ..options) = context {
-  if target() == "html" {
+#let reference(
+  /// Module returned by `tidy.parse-module`.
+  doc,
+  /// Options forwarded to `tidy.show-module`, such as `show-outline: false`.
+  ..options,
+) = context {
+  if _target() == "html" {
     [#metadata((doc, options)) <typdoc-reference>]
     html.elem("div", attrs: (class: "entries"), {
       for f in doc.functions + doc.variables {
@@ -267,12 +365,8 @@
         link(label(doc.label-prefix + f.name + suffix), raw(f.name + suffix))
       }
     })
-  } else { _tidy(doc, _rules.get(), base, options) }
+  } else { _tidy(doc, _rules.get(), _base, options) }
 }
-
-/// Create a native HTML element when rendering the website.
-/// -> content
-#let el(..args) = html.elem(..args)
 
 #let _symbols(doc) = {
   for f in doc.functions + doc.variables {
@@ -281,22 +375,62 @@
   }
 }
 
-#let _versioned = sys.inputs.at("typdoc-versioned", default: false)
-#let _versions() = if _versioned {
-  let edition = sys.inputs.edition
+#let _versions() = {
+  let edition = sys.inputs.at("edition", default: "dev")
   let name = if edition == "dev" { "Development" } else { "v" + edition }
-  el("details", attrs: (class: "version", data-edition: edition))[
-    #el("summary", attrs: (aria-label: "Documentation version: " + name), name)
-    #el("section", attrs: (aria-label: "Documentation versions"))[
-      #el("a", attrs: (href: "#", aria-current: "page"), name)
+  html.elem("details", attrs: (class: "version", data-edition: edition))[
+    #html.elem("summary", attrs: (aria-label: "Documentation version: " + name), name)
+    #html.elem("section", attrs: (aria-label: "Documentation versions"))[
+      #html.elem("a", attrs: (href: "#", aria-current: "page"), name)
     ]
   ]
 }
 
-/// Wrap guide or reference content in the shared navigation and page layout.
-/// -> content
-#let page(title, root, pdf, body, section: "guide") = {
+// Use the author's label for cross-references, and readable names for Tidy
+// entries and unlabeled headings. The counter is scoped to one HTML page.
+#let _plain(body) = {
+  if type(body) == str { body }
+  else if type(body) != content { "" }
+  else if body.has("text") { body.text }
+  else if body.has("children") { body.children.fold("", (s, child) => s + _plain(child)) }
+  else if body.has("body") { _plain(body.body) }
+  else { " " }
+}
+
+#let _unique(used, slug) = {
+  let id = slug
+  let i = 1
+  while id in used {
+    i += 1
+    id = slug + "-" + str(i)
+  }
+  id
+}
+
+#let _heading(it, section, ids) = context {
+  if _target() != "html" { return it }
+  let name = if section != "symbol" and it.has("label") {
+    str(it.label).trim("sec:", at: start)
+  } else { _plain(it.body) }
+  let slug = lower(name).replace(regex("[^\\p{L}\\p{N}_-]+"), "-").trim("-")
+  if slug == "" { slug = if section == "symbol" and it.level == 4 { "parameters" } else { "section" } }
+  let id = _unique(ids.get(), slug)
+  ids.update(list => list + (_unique(list, slug),))
+  let level = calc.min(6, it.level + 1)
+  html.elem("h" + str(level), attrs: (id: id, class: "heading"), {
+    if it.numbering != none {
+      counter(heading).display(it.numbering)
+      " "
+    }
+    it.body
+  })
+}
+
+// Wrap guide or reference content in the shared navigation and page layout.
+#let _page(title, root, body, section: "guide", custom: false, key: none) = {
   // A chapter moved out of the numbered guide is referenced by its title.
+  let ids = state("typdoc.anchors." + if key == none { section } else { key }, ("top", "layout", "links", "navigation", "chapters", "menu"))
+  show heading: it => _heading(it, section, ids)
   show ref: it => {
     let dest = it.element
     if dest != none and dest.func() == heading and dest.numbering == none {
@@ -304,27 +438,29 @@
     } else { it }
   }
   let guide = section == "guide"
-  let shared = if _versioned { root + "../_typdoc/" } else { root }
-  el("link", attrs: (rel: "preload", href: shared + "fonts/LibertinusSerif-Regular.otf",
+  let managed = "typdoc-playground" in sys.inputs
+  let shared = root + if managed { "../_typdoc/" } else { "_typdoc/" }
+  html.elem("link", attrs: (rel: "preload", href: shared + "fonts/LibertinusSerif-Regular.otf",
     "as": "font", type: "font/otf", crossorigin: "anonymous"))
-  el("link", attrs: (rel: "stylesheet", href: shared + "style.css"))
-  el("script", attrs: (defer: "", src: shared + "site.js",
+  html.elem("link", attrs: (rel: "stylesheet", href: shared + "style.css"))
+  if custom { html.elem("link", attrs: (rel: "stylesheet", href: root + "custom.css")) }
+  html.elem("script", attrs: (defer: "", src: shared + "site.js",
     data-playground: repr(sys.inputs.at("typdoc-playground", default: false))))
-  el("header")[#el("div")[
-    #el("button", attrs: (id: "menu", aria-label: "Toggle navigation", aria-expanded: "false", aria-controls: "navigation"))[☰]
-    #el("a", attrs: (href: root + "index.html", class: "brand"), title)
-    #_versions()
-    #el("a", attrs: (href: root + "index.html", class: "guide-link", aria-current: if guide { "page" } else { "false" }))[Guide]
+  html.elem("header", attrs: (class: "site-header"))[#html.elem("div", attrs: (class: "header-inner"))[
+    #html.elem("button", attrs: (id: "menu", aria-label: "Toggle navigation", aria-expanded: "false", aria-controls: "navigation"))[☰]
+    #html.elem("a", attrs: (href: root + "index.html", class: "brand"), title)
+    #if managed { _versions() }
+    #html.elem("a", attrs: (href: root + "index.html", class: "guide-link", aria-current: if guide { "page" } else { "false" }))[Guide]
     #context if query(<typdoc-api>).len() > 0 or query(<typdoc-reference>).len() > 0 {
-      el("a", attrs: (href: root + "api/index.html", class: "api-link", aria-current: if guide { "false" } else { "page" }))[API #el("span")[reference]]
+      html.elem("a", attrs: (href: root + "api/index.html", class: "api-link", aria-current: if guide { "false" } else { "page" }))[API #html.elem("span")[reference]]
     }
-    #if pdf != none { el("a", attrs: (href: root + pdf))[PDF ↗] }
+    #html.elem("a", attrs: (class: "pdf-link", href: root + "manual.pdf"))[PDF ↗]
   ]]
-  el("div", attrs: (id: "layout", data-section: section, class: if guide { "guide" } else { "api" }))[
-    #el("nav", attrs: (id: "navigation", aria-label: if guide { "Guide" } else { "API reference" }))[
+  html.elem("div", attrs: (id: "layout", data-section: section, class: "layout " + if guide { "guide" } else { "api " + section }))[
+    #html.elem("nav", attrs: (id: "navigation", class: "sidebar", aria-label: if guide { "Guide" } else { "API reference" }))[
       #let search = if guide { "Search sections and symbols" } else { "Search symbols" }
-      #el("input", attrs: (type: "search", placeholder: if guide { "Search sections…" } else { "Search symbols…" }, aria-label: search))
-      #el("div", attrs: (id: "links"))[
+      #html.elem("input", attrs: (type: "search", class: "search", placeholder: if guide { "Search guide & API" } else { "Search symbols" }, aria-label: search))
+      #html.elem("div", attrs: (id: "links", class: "symbols"))[
         #context {
           let group = none
           for item in query(<typdoc-reference>) {
@@ -332,7 +468,7 @@
               let headings = query(heading.where(level: 2).after(<typdoc-api-start>).before(item.location()))
               if headings.len() > 0 and headings.last().location() != group {
                 group = headings.last().location()
-                el("div", attrs: (class: "group"), link(group, headings.last().body))
+                html.elem("div", attrs: (class: "group"), link(group, headings.last().body))
               }
             }
             _symbols(item.value.first())
@@ -340,16 +476,16 @@
         }
       ]
     ]
-    #el("main", body)
-    #el("aside", attrs: (aria-label: if guide { "In this chapter" } else { "On this page" }))
+    #html.elem("main", attrs: (class: "content"), body)
+    #html.elem("aside", attrs: (class: "outline", aria-label: if guide { "In this chapter" } else { "On this page" }))
   ]
 }
 
 #let _overview(chapters, references) = {
   if chapters.len() == 0 {
-    el("h1")[API reference]
+    html.elem("h1")[API reference]
     for item in references {
-      el("div", attrs: (class: "entries"), _symbols(item.value.first()))
+      html.elem("div", attrs: (class: "entries"), _symbols(item.value.first()))
     }
   } else {
     [#metadata(none) <typdoc-api-start>]
@@ -363,30 +499,19 @@
   }
 }
 
-/// Publish a guide and one HTML page per Tidy definition in a Typst bundle.
-/// -> content
-#let site(
-  /// Display name of the manual.
-  title,
-  /// Arbitrary Typst content, typically an included manual.
-  body,
-  /// Optional URL of a separately compiled manual.
-  pdf: none,
-  /// Optional custom introduction in place of the title and description.
-  introduction: none,
-  /// Optional introductory text.
-  description: none,
-) = {
-  let shared = if _versioned { "_typdoc/" } else { "" }
+#let _site(title, body, description, introduction, css) = {
+  let shared = "_typdoc/"
+  if css != none { asset("custom.css", if type(css) == str { bytes(css) } else { css }) }
+  let page = _page.with(custom: css != none)
   for file in ("LibertinusSerif-Regular.otf", "OFL.txt") {
     asset(shared + "fonts/" + file, read("fonts/" + file, encoding: none))
   }
   asset(shared + "style.css", read("style.css", encoding: none))
   asset(shared + "site.js", read("site.js", encoding: none))
-  document("index.html", title: title, page(title, "", pdf, [
-    #el("div", attrs: (id: "top"), if introduction != none { introduction } else {
-      el("h1", title)
-      if description != none { el("p", description) }
+  document("index.html", title: title, page(title, "", [
+    #html.elem("div", attrs: (id: "top", class: "introduction"), if introduction != none { introduction } else {
+      html.elem("h1", title)
+      if description != none { html.elem("p", description) }
     })
     #body
   ]))
@@ -395,7 +520,7 @@
     let references = query(<typdoc-reference>)
     if chapters.len() > 0 or references.len() > 0 {
       document("api/index.html", title: [API reference · #title],
-        page(title, "../", pdf, _overview(chapters, references), section: "overview"))
+        page(title, "../", _overview(chapters, references), section: "overview"))
     }
     for section in references {
       let (doc, opts) = section.value
@@ -407,11 +532,51 @@
           single.variables = ()
           single.at(key) = (entry,)
           let path = "api/" + doc.label-prefix.trim("-", at: start) + entry.name + "/index.html"
-          document(path, title: [#(entry.name) · #title], page(title, "../../", pdf,
-            _apply(rules, _tidy(single, rules, web-style, opts)), section: "symbol"))
+          document(path, title: [#(entry.name) · #title], page(title, "../../",
+            _apply(rules, _tidy(single, rules, web-style, opts)), section: "symbol", key: path))
         }
       }
     }
     asset("examples.json", bytes(json.encode(query(<typdoc-example>).map(p => p.value))))
   }
+}
+
+/// Apply this show rule to the entire manual with `#show: manual`. It enables
+/// runnable `example` blocks and uses the document headings for web navigation.
+///
+/// Place the rule before the first heading. This guide uses only built-in
+/// Typst functions, so its examples need no library import. The preview
+/// shows the heading and listing. Building the guide with Typdoc also
+/// renders the square.
+///
+/// ````typdoc
+/// #show: manual.with(title: "Shapes", library: none)
+///
+/// = Drawing a square
+///
+/// ```example
+/// #square(size: 18pt, fill: teal)
+/// ```
+/// ````
+/// -> content
+#let manual(
+  /// Manual contents.
+  body,
+  /// Title used in the header and browser tabs.
+  title: "Manual",
+  /// Optional web introduction beneath the title.
+  description: none,
+  /// Custom web introduction replacing the default title and description.
+  introduction: none,
+  /// CSS text or bytes loaded after the default stylesheet on every page.
+  css: none,
+  /// Library to import for example fences, or none for standalone examples.
+  library: "lib.typ",
+  /// Map file names to text or raw blocks for the default `example` blocks.
+  files: (:),
+) = context {
+  let content = define-example("example", library: library, files: files)(body)
+  if _target() == "bundle" {
+    _site(title, content, description, introduction, css)
+  } else { content }
 }

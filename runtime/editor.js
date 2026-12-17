@@ -2,25 +2,90 @@ import { readJSON } from './gzip.js'
 import { Compiler } from './client.js'
 import {
   basicSetup, EditorState, StateField, Text, Decoration, EditorView, keymap,
-  StreamLanguage, indentWithTab, strToU8, zipSync,
+  indentWithTab, strToU8, zipSync,
 } from './editor-deps.js'
 
 const packages = new URL('runtime/', document.querySelector('.guide-link').href)
 const compiler = new Compiler(packages)
-const grammar = StreamLanguage.define({
-  token(stream) {
-    if (stream.eatSpace()) return null
-    if (stream.match(/\/\/.*|%.*/)) return 'comment'
-    if (stream.match(/"(?:\\.|[^"\\])*"/)) return 'string'
-    if (stream.match(/#?(let|import|show|set|as|if|else|for|in|return|true|false|none|auto)\b/))
-      return 'keyword'
-    if (stream.match(/(?:#|@)[\w-]+|[\w-]+(?=\()/)) return 'function'
-    if (stream.match(/[\w-]+(?=\s*[:=])/)) return 'propertyName'
-    if (stream.match(/\d+(?:\.\d+)?(?:pt|em|%)?/)) return 'number'
-    stream.match(/[\w-]+/) || stream.next()
-    return null
-  },
+
+// The listing already contains Typst's highlighting. Index its lines without
+// indentation so that excerpts still match inside an example's hidden wrapper.
+function publishedLines(code) {
+  const lines = new Map()
+  if (!code) return lines
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT)
+  let text = '', spans = []
+  function flush() {
+    const key = text.trimStart()
+    const indent = text.length - key.length
+    if (key) lines.set(key, spans.map(([from, to, mark]) => [from - indent, to - indent, mark]))
+    text = ''
+    spans = []
+  }
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    const span = node.parentElement.closest('code span')
+    const mark = span && Decoration.mark({ class: span.className, attributes: { style: span.style.cssText } })
+    for (const [i, part] of node.data.split('\n').entries()) {
+      if (i) flush()
+      if (part && mark) spans.push([text.length, text.length + part.length, mark])
+      text += part
+    }
+  }
+  flush()
+  return lines
+}
+
+// Edited lines and hidden setup have no published markup. Give them the
+// same token classes without waiting for a successful compilation.
+function tokens(rules) {
+  return new RegExp(Object.entries(rules)
+    .map(([name, rule]) => '(?<' + name + '>' + rule.source + ')')
+    .join('|'), 'gu')
+}
+
+const typst = tokens({
+  comment: /\/\/.*|\/\*.*?(?:\*\/|$)/,
+  string: /"(?:\\.|[^"\\])*"?/,
+  keyword: /(?:#|\b)(?:let|import|include|show|set|as|if|else|for|in|return|while|and|or|not|break|continue|context|true|false|none|auto)\b|=>|[=*+<>!]/,
+  function: /(?<![\p{L}\p{N}_-])#?[\p{L}_][\p{L}\p{N}_-]*(?=[(\[])/u,
+  variable: /[#@][\p{L}\p{N}_-]+/u,
+  number: /\b\d+(?:\.\d+)?(?:pt|em|cm|mm|in|fr|deg|%)?/,
+  symbol: /\.\.\./,
 })
+const bibtex = tokens({
+  comment: /%.*/,
+  keyword: /@[\w-]+/,
+  function: /(?<=\{)[^,{}]+(?=,)/,
+  string: /(?<![\w-])[\w-]+(?=\s*=)|\{[^{}]*\}|"(?:\\.|[^"\\])*"/,
+  number: /\d+/,
+})
+
+function syntax(tab, published) {
+  const pattern = tab.endsWith('.typ') ? typst : /\.bib(tex)?$/i.test(tab) ? bibtex : null
+  return EditorView.decorations.compute(['doc'], ({ doc }) => {
+    const marks = []
+    for (let i = 1; i <= doc.lines; i++) {
+      const line = doc.line(i)
+      const key = line.text.trimStart()
+      const original = published?.get(key)
+      if (original) {
+        const start = line.to - key.length
+        for (const [from, to, mark] of original) {
+          if (to > 0) marks.push(mark.range(start + Math.max(0, from), start + to))
+        }
+      } else if (pattern) {
+        for (const match of line.text.matchAll(pattern)) {
+          const token = Object.keys(match.groups).find(name => match.groups[name])
+          const start = line.from + match.index
+          marks.push(Decoration.mark({ class: 'syntax-' + token }).range(start, start + match[0].length))
+        }
+      }
+    }
+    return Decoration.set(marks)
+  })
+}
+
 // Track the passage through insertions and deletions without marking the source itself.
 const exampleLine = Decoration.line({ class: 'example-line' })
 const focusRanges = StateField.define({
@@ -62,6 +127,7 @@ export async function openExample(box, spec) {
   const name = box.dataset.example
   const files = { 'main.typ': spec.main, ...spec.files }
   const initialTab = spec.display || 'main.typ'
+  const published = publishedLines(box.querySelector('.listing pre code'))
   const doc = Text.of(files[initialTab].split('\n'))
   const ranges = spec.display ? [[1, doc.lines]] : spec.focus
   const original = {
@@ -97,6 +163,12 @@ export async function openExample(box, spec) {
   document.body.append(dialog)
   box.classList.add('editing-example')
   box.append(host)
+  // Keep the published SVG in the document (including its shared glyphs).
+  // It remains the authoritative output until any project file changes.
+  const figure = box.querySelector(':scope > figure')
+  const render = find('.render')
+  if (figure) render.append(figure)
+  const pristine = () => Object.keys(files).every(path => state.files[path] === files[path])
   const tabs = Object.keys(files).map(path => {
     const tab = document.createElement('button')
     tab.dataset.tab = path
@@ -123,7 +195,7 @@ export async function openExample(box, spec) {
             doc: source,
             extensions: [
               basicSetup,
-              grammar,
+              syntax(tab, tab === initialTab ? published : null),
               tab === initialTab ? focusRanges.init(() => state.ranges) : [],
               EditorView.lineWrapping,
               keymap.of([indentWithTab]),
@@ -150,11 +222,20 @@ export async function openExample(box, spec) {
   function schedule(delay = 0) {
     clearTimeout(timer)
     const job = ++revision
+    alert.hidden = true
+    if (figure && pristine()) {
+      compiler.cancelPending()
+      render.querySelector('img')?.remove()
+      figure.hidden = false
+      host.dataset.render = job
+      status.textContent = 'Original output'
+      action('stop').hidden = true
+      return
+    }
     action('stop').hidden = false
     status.textContent = delay ? 'Updating…' : 'Compiling…'
-    alert.hidden = true
     timer = setTimeout(async () => {
-      const width = find('.output').clientWidth < 440 ? 260 : 440
+      const width = pageWidth()
       const project = Object.fromEntries(Object.entries(state.files).map(([path, text]) => ['/' + path, text]))
       project['/__typdoc_render.typ'] =
         '#set page(width: ' + width + 'pt, height: auto, margin: 4pt)\n#set text(size: 12pt)\n#include "main.typ"'
@@ -174,7 +255,9 @@ export async function openExample(box, spec) {
       try {
         await img.decode()
         if (closed || job !== revision) return
-        find('.render').replaceChildren(img)
+        if (figure) figure.hidden = true
+        render.querySelector('img')?.remove()
+        render.append(img)
         status.textContent = Math.round(result.ms) + ' ms · Typst'
         action('stop').hidden = true
         host.dataset.render = job
@@ -185,15 +268,21 @@ export async function openExample(box, spec) {
       }
     }, delay)
   }
-  const size = () => find('.output').clientWidth < 440
-  let narrow = size()
-  const resize = new ResizeObserver(() => {
-    if (size() !== narrow) {
-      narrow = size()
-      schedule()
-    }
-  })
-  resize.observe(find('.output'))
+  // Follow the same responsive layout as the static example. The SVG
+  // viewBox uses Typst points, even when CSS scales it to fit the column.
+  function pageWidth() {
+    const narrow = getComputedStyle(render).getPropertyValue('--preview-width').trim() === 'narrow'
+    const svg = figure?.querySelector(narrow ? '.preview-narrow svg' : '.preview-wide svg')
+    return svg?.viewBox.baseVal.width || (narrow ? 240 : 440)
+  }
+  let lastWidth = pageWidth()
+  function updateWidth() {
+    const next = pageWidth()
+    if (lastWidth === next) return
+    lastWidth = next
+    schedule()
+  }
+  window.addEventListener('resize', updateWidth)
   action('stop').onclick = () => {
     ++revision
     clearTimeout(timer)
@@ -252,7 +341,7 @@ export async function openExample(box, spec) {
     }
     action('expand').textContent = dialog.open ? 'Collapse' : 'Expand'
     view.requestMeasure()
-    schedule()
+    updateWidth()
   }
   dialog.oncancel = (e) => {
     e.preventDefault()
@@ -261,8 +350,13 @@ export async function openExample(box, spec) {
   action('expand').onclick = expand
   function close() {
     closed = true
-    resize.disconnect()
+    window.removeEventListener('resize', updateWidth)
     clearTimeout(timer)
+    compiler.cancelPending()
+    if (figure) {
+      figure.hidden = false
+      box.append(figure)
+    }
     sessions.set(name, state)
     view.destroy()
     dialog.close()

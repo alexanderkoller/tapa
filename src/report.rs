@@ -144,7 +144,6 @@ fn count(n: usize, noun: &str) -> String {
 pub struct Build {
     pub pages: usize,
     pub examples: usize,
-    pub pdf: bool,
 }
 
 impl Build {
@@ -159,9 +158,7 @@ impl Build {
         if self.examples > 0 {
             parts.push(count(self.examples, "example"));
         }
-        if self.pdf {
-            parts.push("1 PDF".into());
-        }
+        parts.push("1 PDF".into());
         line(
             action,
             "1;32",

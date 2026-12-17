@@ -2,34 +2,68 @@
 
 A prototype for publishing ordinary Typst manuals with Tidy references. The
 Typst package generates the HTML pages and links. One Rust binary embeds
-Typst 0.15.1, verifies examples, compiles PDFs, optimizes SVGs and optionally
-ships a browser playground and serves the finished site on localhost.
+Typst 0.15.1, verifies examples, compiles PDFs, optimizes SVGs and
+includes a browser playground. It can also serve the site on localhost.
 No Node, Python or external Typst executable is needed for the Rust build.
 
-## Run the Pergamon demo
+**Try it!** is enabled by default for runnable examples. Before publishing,
+review the local files your examples read. Typdoc includes them in the
+site so readers can run the examples. Use `--no-playground` to keep static
+previews and example checks without bundling the editor or its dependencies.
 
-Run from the repository root with recent stable Rust and Cargo. First use
-downloads the Rust dependencies and any missing Typst Universe packages.
+## Typdoc manual
+
+Run `cargo run --locked -- watch` from this checkout to read
+[Typdoc’s own manual](manual.typ) and try the examples. To generate the
+site and PDF in `dist/typdoc/dev/`, run
+`cargo run --locked -- build manual.typ --out dist/typdoc`.
+
+## One manual, two outputs
+
+Install the CLI with `cargo install --path . --locked`. From the typdoc
+repository root, try the [Pergamon manual](examples/pergamon/pergamon.typ).
 
 ```sh
-cargo run --locked -- examples/pergamon/site.typ --pdf examples/pergamon/pergamon.typ --playground --serve 8798
+typdoc watch examples/pergamon/pergamon.typ
 ```
 
-Open [the guide](http://127.0.0.1:8798/) or
-[print-bibliography](http://127.0.0.1:8798/api/print-bibliography/).
-Stop with Ctrl-C. Omit `--serve 8798` to build only. Serve an existing
-build with `cargo run --locked -- --serve 8798`. The server binds to
-loopback and serves static files. It does not watch sources.
+Open [the guide](http://127.0.0.1:8798/), [a parameter](http://127.0.0.1:8798/api/print-bibliography/#sorting)
+or [the PDF](http://127.0.0.1:8798/manual.pdf). Stop with Ctrl-C.
 
-The positional command above makes a standalone export in `dist/`.
-Use `typdoc build` for a versioned website.
+For your own library, copy the [Typst package](package/) into your project
+or install it in your local Typst package directory. Choose the import
+yourself. The [minimal example](examples/minimal/manual.typ) uses a path
+inside this repository. A local package works like this in `manual.typ`.
+
+````typ
+#import "@local/typdoc:0.1.0": manual, reference
+#import "@preview/tidy:0.4.3"
+#show: manual.with(title: "Shapes")
+
+= A row of tiles
+
+```example
+#for n in (1, 2, 3) { tile(size: n * 10pt) }
+```
+
+= Reference
+
+#reference(tidy.parse-module(read("lib.typ")), show-outline: false)
+````
+
+Run `typdoc watch` from the package root. Both commands look for
+`manual.typ` first, then a file named after `package.name` in `typst.toml`,
+such as `pergamon.typ`. You can also pass a source path directly.
+The working directory is the project root. Example imports are relative
+to the manual's directory. The author controls the PDF layout with ordinary
+Typst. The same show rule creates the website when compiling a bundle.
 
 ## Publishing versions
 
-From a package directory containing `site.typ`, run
+From the package root, run
 
 ```sh
-typdoc build                    # docs/dev/
+typdoc build                    # web/dev/
 typdoc build --release          # read package.version from typst.toml
 typdoc build --release 0.8.0    # specify the version explicitly
 ```
@@ -37,13 +71,12 @@ typdoc build --release 0.8.0    # specify the version explicitly
 Choose one of the two release forms. Build from the checkout you want to
 document. Typdoc never checks out tags, commits files, or uploads the site.
 An explicit version must match the nearest package manifest between the
-site entry and the working directory. Without a manifest, supply a version.
+manual and the working directory. Without a manifest, supply a version.
 For a different entry, put its path before `--release`.
 
 ```sh
-typdoc build examples/pergamon/site.typ --release --pdf examples/pergamon/pergamon.typ --playground
-typdoc build examples/pergamon/site.typ --pdf examples/pergamon/pergamon.typ --playground
-typdoc --serve 8798
+typdoc build examples/pergamon/pergamon.typ --release
+typdoc build examples/pergamon/pergamon.typ
 ```
 
 Each build replaces one edition and refreshes the shared assets and
@@ -53,7 +86,7 @@ highest prerelease. Before the first release it serves development.
 Release builds pass the release number as both `sys.inputs.edition` and
 `sys.inputs.version` for the site and PDF. Development uses edition `dev`.
 
-Use a dedicated directory. Commit the whole `docs/` tree, including
+Use a dedicated directory. Commit the whole `web/` tree, including
 `.typdoc` markers, `.nojekyll` and `_typdoc/`, and deploy it to a static
 HTTP host with JavaScript and WebAssembly MIME types. Typdoc refuses to
 replace an unmarked nonempty directory. A failed build leaves the old
@@ -63,24 +96,17 @@ The version menu reads `_typdoc/versions.json`. Adding a release updates
 the menu on existing pages without recompiling the old manuals. The menu
 tries to keep your current section or symbol and falls back to the API
 overview or guide if the target is missing. All editions share the theme
-and browser compiler. Example programs, dependencies, illustrations and
-PDFs belong to the edition that generated them.
+and browser compiler. Example programs, dependencies, illustrations,
+custom CSS and PDFs belong to the edition that generated them. Keep generated
+bibliographies in version control with their corresponding editions.
 
 ## Editing with live reload
 
-From the repository root, run
-
-```sh
-cargo run --locked -- watch examples/pergamon/site.typ --pdf examples/pergamon/pergamon.typ --playground
-```
-
-With the binary on PATH, use `typdoc watch` in a project with a `site.typ`
-entry point. Supply a different entry as the first argument. The default
-preview is at http://127.0.0.1:8798/. Set `--port 9000` to change it.
-Watch builds development in a temporary directory, including at the
-preview root. It discovers releases in `docs/` (or `--out PATH`) without
-writing there. The normal `--inline`, `--pdf` and `--playground` options
-work after `watch`. Stop with Ctrl-C.
+Run `typdoc watch` to preview both outputs. The default preview is at
+http://127.0.0.1:8798/. Set `--port 9000` to change it. Watch builds
+development in a temporary directory, including at the preview root.
+It reads existing releases in `web/` (or `--out PATH`) without changing
+the published files. Both commands accept `--inline` and `--no-playground`.
 
 During a watch session, prose edits reuse the rendered examples and the
 browser editor. Changing an example or a file it reads rechecks only the
@@ -107,17 +133,7 @@ last good page until a build succeeds. Reload code is injected only by the
 preview server. Changes to the Rust code or embedded runtime require a new
 binary and a restart.
 
-## Start small
-
-See [the minimal manual](examples/minimal/manual.typ) and its
-[site entry point](examples/minimal/site.typ). Copy the [package](package/)
-into a project and adjust the import. The project root for the CLI is
-the working directory. Examples run relative to the site entry point's
-directory, so put it next to the library entry point.
-
-```sh
-cargo run --locked -- examples/minimal/site.typ --out dist-minimal --inline
-```
+## Guide and API
 
 The manual can include arbitrary Typst, subject to Typst's HTML export
 limitations. Call `reference(tidy.parse-module(...))` wherever the reference
@@ -140,6 +156,36 @@ together, wrap the chapter in `api` from the typdoc package.
 The website moves that chapter to `api/index.html`. The PDF keeps it in
 place. Without an explicit chapter, typdoc builds a symbol index from
 the references and leaves their links in the guide.
+
+## Links and appearance
+
+Use a Typst label such as `<sec:citation-styles>` to keep
+`/#citation-styles` stable when you rename a heading. Unlabelled headings
+use their text, with numeric suffixes for duplicates. Tidy parameters use
+their names, for example `/api/cite/#form`.
+
+Pass `css: read("custom.css")` to `manual.with`. Typdoc copies the stylesheet
+into each edition and loads it after the defaults on every page.
+
+```css
+.site-header .brand { color: #226855; }
+.layout.guide .content { font-size: 1.1rem; }
+.layout.api.symbol .parameter { border-color: #226855; }
+```
+
+The header exposes `.header-inner`, `.version`, `.guide-link`, `.api-link`
+and `.pdf-link`. Inside `.layout`, use `.sidebar`, `.search`, `.chapters`,
+`.chapter-group`, `.symbols`, `.content` and `.outline`. Style the body with
+`.introduction`, `.heading`, `.example`, `.playground`, `.signature` and
+`.parameter`. The API index has `.layout.api.overview`.
+
+Listings and the live editor share `--code-font`, `--code-size`,
+`--code-leading`, `--code-color` and `--code-background`. Set these on
+`:root` so they also apply in the expanded editor. Customize token colors
+with `.syntax-function`, `.syntax-keyword`, `.syntax-string`, `.syntax-variable`,
+`.syntax-number`, `.syntax-comment` and `.syntax-symbol`. The editor reuses
+Typst's highlighting for published lines. New Typst and BibTeX lines use
+a lightweight highlighter that can differ on complex syntax.
 
 ## Named example fences
 
@@ -214,7 +260,7 @@ or use `preview[...]` directly for an illustration in the manual's context.
 With Typst 0.15, the same source also works independently of the Rust tool.
 
 ```sh
-typst compile --root . --features html,bundle --format bundle examples/pergamon/site.typ plain
+typst compile --root . --features html,bundle --format bundle examples/pergamon/pergamon.typ plain
 typst compile --root . examples/pergamon/pergamon.typ plain/manual.pdf
 ```
 
@@ -233,10 +279,12 @@ warning about ignored vertical spacing in HTML.
   per page. The default emits a deterministic gzip archive next to each
   illustrated page. Browser JavaScript restores the figures. Use `--inline`
   to keep deduplicated illustrations readable without JavaScript.
-- `--playground` bundles the source and binary dependencies observed during
+- The playground bundles the source and binary dependencies observed during
   example compilation. **Review these files before publishing** since local
-  files read by examples become public too. A worker loads the compiler on
-  first use. The editor previews changes automatically. **Expand** puts
+  files read by examples become public too. Opening an example keeps its
+  published illustration. A worker loads the compiler on the first edit
+  or when there is no illustration. Resetting or undoing all edits restores
+  the published result. The editor previews changes automatically. **Expand** puts
   source and output side by side on wide screens. **Done** keeps edits
   until the page reloads. **Reset** restores the original files. The ZIP
   download includes the current files, bundled dependencies and licenses.
@@ -251,9 +299,14 @@ tt --root . run
 
 The Rust tests exercise watch recovery, build three fixtures, check links and example indices, inspect
 the PDF and figure archive, and cover nested SVGs and conflicting glyphs.
-Tytanic checks paged rendering and excerpt handling. To smoke-test the
-browser, open Try it! on the first listing and edit the bibliography.
-Check the reference on a narrow screen too.
+Tytanic checks paged rendering and excerpt handling.
+
+For the optional browser tests, serve this manual with `cargo run --locked -- watch`.
+With Playwright and its Chromium browser installed, run `node tests/playground.cjs`
+in another terminal. Pass the site URL as an argument for a different port.
+The test checks the original SVG and its dimensions before and after opening
+each example at desktop and phone widths. It also checks live compilation,
+undo, reset, reopening edits and isolation of input files between examples.
 
 ## Prototype limits
 
@@ -272,7 +325,7 @@ Check the reference on a narrow screen too.
 The MIT-licensed example and initial helpers come from Pergamon at e6b4731.
 The manual copy adapts the helpers and uses named fences for two citation examples. The browser assets in runtime/ include the compiler and renderer
 from @myriaddreamin/typst-ts-web-compiler and typst-ts-renderer 0.7.0
-(Apache-2.0) and Libertinus Serif (OFL). Their licenses are included.
+(Apache-2.0) and the Libertinus Serif (OFL) and DejaVu Sans Mono fonts from typst-assets. Their licenses are included.
 The binary embeds these assets so contributors can build without npm.
 
 

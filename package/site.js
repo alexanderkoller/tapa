@@ -61,12 +61,13 @@ const search = nav.querySelector("input");
 const menu = document.getElementById("menu");
 const section = document.getElementById("layout").dataset.section;
 const guide = section === "guide";
-const chapters = document.createElement("div");
+const chapters = guide ? document.createElement("div") : links;
+chapters.id = "chapters";
+chapters.classList.add("chapters");
 if (guide) {
-  chapters.id = "chapters";
   links.before(chapters);
+  chapters.append(links);
 } else {
-  links.id = "chapters";
   document.body.classList.add("api");
 }
 
@@ -91,12 +92,6 @@ function element(doc, tag, text, cls) {
   return node
 }
 
-function link(doc, href, text, cls) {
-  const node = element(doc, 'a', text, cls)
-  node.setAttribute('href', href)
-  return node
-}
-
 // Tidy already supplies the types, links and syntax-highlighted defaults.
 // Move them beside the corresponding names without parsing Typst expressions.
 function layoutSymbol(section) {
@@ -105,6 +100,7 @@ function layoutSymbol(section) {
   const title = section.querySelector('h4')
   if (!title) return
   const heading = element(doc, 'h1', title.textContent)
+  heading.className = title.className
   heading.id = title.id || 'description'
   title.replaceWith(heading)
   head.append(heading)
@@ -122,28 +118,30 @@ function layoutSymbol(section) {
   const signature = section.querySelector('.signature')
   if (!signature) return
   const result = signature.lastChild?.textContent.trim() || ''
-  if (result.startsWith('→')) head.append(element(doc, 'span', result, 'returns'))
+  if (result.startsWith('→')) {
+    head.append(element(doc, 'span', result, 'returns'))
+    signature.lastChild.remove()
+  }
+  // Retain every argument, including those without a description block.
+  const parameterHeader = signature.parentElement
+  head.after(signature)
   const parameters = [...section.querySelectorAll('.parameter')]
-  const list = element(doc, 'div', '', 'signature')
   for (const [i, arg] of parameters.entries()) {
     const old = arg.querySelector('h6')
     const key = old.textContent
     const type = old.nextElementSibling
     const label = element(doc, 'h2', key)
     const id = old.id || 'parameter-' + i
+    label.className = old.className
     label.id = id
     old.replaceWith(label)
-    const row = link(doc, '#' + id, key)
     const meta = element(doc, 'div', '', 'param-heading')
     meta.append(label)
     if (type?.matches('p') && type.firstElementChild?.matches('code:only-child') &&
         type.textContent === type.firstElementChild.textContent) {
-      row.append(element(doc, 'span', ': ' + type.textContent))
       meta.append(element(doc, 'span', type.textContent, 'param-type'))
       type.remove()
     }
-    if (i < parameters.length - 1) row.append(',')
-    list.append(row)
     const last = arg.lastElementChild
     if (last?.textContent.startsWith('Default: ') && last.querySelector('code')) {
       const value = last.querySelector('code')
@@ -157,8 +155,10 @@ function layoutSymbol(section) {
     arg.prepend(meta)
   }
   if (parameters.length) {
-    head.after(list)
-    signature.parentElement.replaceWith(element(doc, 'h5', 'Parameters', 'param-label'))
+    const title = parameterHeader.querySelector('h5')
+    if (title) title.classList.add('param-label')
+  } else {
+    parameterHeader.remove()
   }
 }
 
@@ -173,7 +173,8 @@ if (guide) {
     const a = anchor(h, entries.length);
     if (!chapter || h.matches("h2")) {
       const group = document.createElement("div");
-      chapters.append(group);
+      group.className = "chapter-group";
+      links.before(group);
       chapter = { group, items: [] };
       a.className = "chapter";
     }
@@ -204,12 +205,14 @@ function selectLink(container, a, type = "location") {
   if (!a) return;
   a.setAttribute("aria-current", type);
   if (container === outline && matchMedia("(max-width: 820px)").matches) {
-    outline.scrollLeft = a.offsetLeft - 12;
+    if (a.offsetLeft < outline.scrollLeft || a.offsetLeft + a.offsetWidth > outline.scrollLeft + outline.clientWidth)
+      outline.scrollLeft = a.offsetLeft;
     return;
   }
-  const y = a.getBoundingClientRect().top;
-  if (container.clientHeight && (y < 110 || y > innerHeight - 48))
-    container.scrollTop += y - 180;
+  const bounds = container.getBoundingClientRect();
+  const item = a.getBoundingClientRect();
+  if (container.clientHeight && (item.top < bounds.top || item.bottom > bounds.bottom))
+    container.scrollTop += item.top - bounds.top;
 }
 
 if (!guide) {
@@ -226,13 +229,17 @@ for (const entry of entries) {
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
   let slug = base;
   for (let i = 2; bySlug.has(slug); i++) slug = base + "-" + i;
-  entry.slug = slug;
+  entry.slug = /^(loc|section)-\d+$/.test(entry.h.id) ? slug : entry.h.id || slug;
   bySlug.set(slug, entry.h);
 }
 let active;
 function update() {
   const atEnd = scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-  const current = atEnd ? entries.at(-1) :
+  // Several anchors near the bottom can share the same scroll position.
+  // Keep the requested heading selected while it is visible there.
+  const target = atEnd && main.querySelector(":target");
+  const current = atEnd ? entries.find(e => e.h === target &&
+    e.h.getBoundingClientRect().top >= outline.getBoundingClientRect().top) || entries.at(-1) :
     entries.findLast(e => e.h.getBoundingClientRect().top <= (innerWidth <= 820 ? 128 : 114)) || entries[0];
   if (!current || current === active) return;
   if (guide) {
@@ -240,36 +247,42 @@ function update() {
       outline.replaceChildren(localTitle, ...current.chapter.items);
       outline.scrollTop = 0;
     }
-    if (!search.value && !search.matches(":focus")) selectLink(nav, current.a);
+    if (!search.value && !search.matches(":focus")) selectLink(chapters, current.a);
   }
   selectLink(outline, current.local);
   active = current;
   syncVersions();
 }
 window.addEventListener("scroll", update, { passive: true });
+window.addEventListener("hashchange", update);
 update();
 
 function toggleMenu(open) {
   document.body.classList.toggle("open", open);
   menu.setAttribute("aria-expanded", String(open));
+  if (open && guide && active) selectLink(chapters, active.a);
 }
 function filter() {
   const query = search.value.trim().toLowerCase();
   nav.classList.toggle("filtered", !!query);
   for (const a of nav.querySelectorAll("a"))
     a.hidden = !a.textContent.toLowerCase().includes(query);
-  (guide ? nav : links).scrollTop = 0;
+  chapters.scrollTop = 0;
 }
 function closeMenu() {
   toggleMenu(false);
   if (search.value) {
     search.value = "";
     filter();
-    if (guide && active) selectLink(nav, active.a);
+    if (guide && active) selectLink(chapters, active.a);
   }
   search.blur();
 }
-menu.onclick = () => toggleMenu(!document.body.classList.contains("open"));
+menu.onclick = () => document.body.classList.contains("open") ? closeMenu() : toggleMenu(true);
+document.addEventListener("click", event => {
+  if (document.body.classList.contains("open") && !nav.contains(event.target) && !menu.contains(event.target))
+    closeMenu();
+});
 nav.onclick = e => { if (e.target.closest("a")) closeMenu(); };
 search.oninput = filter;
 document.addEventListener("keydown", e => {
@@ -283,7 +296,22 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target === search)
     [...nav.querySelectorAll("a")].find(a => a.getClientRects().length)?.click();
 });
+// Translate Typst's native HTML palette into themeable syntax classes.
+// Leave unfamiliar colors intact for custom highlighters.
+const syntaxColors = new Map([
+  ["#4b69c6", "function"], ["#198810", "string"], ["#d73948", "keyword"],
+  ["#8b41b1", "variable"], ["#b60157", "number"], ["#74747c", "comment"],
+  ["#1d6c76", "symbol"],
+]);
 for (const code of main.querySelectorAll("pre > code")) {
+  for (const span of code.querySelectorAll("span[style]")) {
+    const color = span.getAttribute("style").match(/color:\s*(#[0-9a-f]{6})\b/i)?.[1];
+    const token = syntaxColors.get(color?.toLowerCase());
+    if (token) {
+      span.classList.add("syntax-" + token);
+      span.style.removeProperty("color");
+    }
+  }
   // Give wrapped calls a break before their arguments, preserving copied text.
   for (const node of Array.from(code.childNodes)) {
     if (node.nodeType !== Node.TEXT_NODE || !node.data.includes("(")) continue;
@@ -326,7 +354,7 @@ for (const table of main.querySelectorAll("table")) {
 }
 document.fonts.ready.then(() => {
   if (location.hash)
-    (document.getElementById(location.hash.slice(1)) ||
+    (document.getElementById(decodeURIComponent(location.hash.slice(1))) ||
       bySlug.get(decodeURIComponent(location.hash.slice(1))))?.scrollIntoView();
   update();
 });

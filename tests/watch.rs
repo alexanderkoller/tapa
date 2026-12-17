@@ -54,8 +54,8 @@ fn rebuilds_on_included_files_and_recovers() {
     let tmp = tempfile::tempdir().unwrap();
     let page = tmp.path().join("content.typ");
     fs::write(
-        tmp.path().join("site.typ"),
-        "#document(\"index.html\")[#include \"content.typ\"]",
+        tmp.path().join("manual.typ"),
+        r#"#context if target() == "bundle" { document("index.html")[#include "content.typ"] } else { include "content.typ" }"#,
     )
     .unwrap();
     let log = tmp.path().join("watch.log");
@@ -97,15 +97,19 @@ fn rebuilds_on_included_files_and_recovers() {
         .unwrap()
         .trim_end_matches('/');
     let first = get(addr, "");
+    let pdf = get_bytes(addr, "manual.pdf");
+    assert!(pdf.starts_with(b"%PDF-"));
     assert!(first.contains("First edition") && first.contains("__typdoc_status"));
     wait(addr, 1, false);
-    assert!(!tmp.path().join("docs").exists());
+    assert!(!tmp.path().join("web").exists());
     assert!(!tmp.path().join("dist").exists());
     fs::remove_file(&page).unwrap();
     wait(addr, 1, true);
+    assert_eq!(pdf, get_bytes(addr, "manual.pdf"));
     assert!(get(addr, "").contains("First edition"));
     fs::write(page, "Revised edition").unwrap();
     wait(addr, 2, false);
+    assert_ne!(pdf, get_bytes(addr, "manual.pdf"));
     assert!(get(addr, "").contains("Revised edition"));
     let rebuilt = output_until("✓ Rebuilt");
     assert!(rebuilt.contains("Changed content.typ"));
@@ -118,15 +122,17 @@ fn rebuilds_on_included_files_and_recovers() {
 fn reuses_examples_and_editor_until_their_inputs_change() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    let site = root.join("site.typ");
+    let site = root.join("manual.typ");
     let lib = root.join("lib.typ");
     let log = root.join("watch.log");
     let source = r##"
-#document("index.html")[First edition]
-#asset("examples.json", bytes(json.encode((
+#context if target() == "bundle" {
+document("index.html")[First edition]
+asset("examples.json", bytes(json.encode((
     (main: "#include \"lib.typ\"", files: (:), preview: "first"),
     (main: "Independent", files: (:), preview: "second"),
 ))))
+} else { [PDF] }
 "##;
     fs::write(&site, source).unwrap();
     fs::write(&lib, "Original").unwrap();
@@ -138,13 +144,13 @@ fn reuses_examples_and_editor_until_their_inputs_change() {
             .unwrap()
             .success()
     );
-    let published = fs::read(root.join("docs/_typdoc/versions.json")).unwrap();
-    let archived = fs::read(root.join("docs/index.html")).unwrap();
+    let published = fs::read(root.join("web/_typdoc/versions.json")).unwrap();
+    let archived = fs::read(root.join("web/index.html")).unwrap();
     let stdout = fs::File::create(&log).unwrap();
     let _proc = Watch(
         Command::new(env!("CARGO_BIN_EXE_typdoc"))
             .current_dir(root)
-            .args(["watch", "--port", "0", "--playground"])
+            .args(["watch", "--port", "0"])
             .stderr(stdout.try_clone().unwrap())
             .stdout(stdout)
             .spawn()
@@ -195,11 +201,11 @@ fn reuses_examples_and_editor_until_their_inputs_change() {
     assert_eq!(stages(), (1, 3, 2));
     assert_ne!(bundle(), original);
     assert_eq!(
-        fs::read(root.join("docs/_typdoc/versions.json")).unwrap(),
+        fs::read(root.join("web/_typdoc/versions.json")).unwrap(),
         published
     );
-    assert_eq!(fs::read(root.join("docs/index.html")).unwrap(), archived);
-    assert!(!root.join("docs/dev").exists());
+    assert_eq!(fs::read(root.join("web/index.html")).unwrap(), archived);
+    assert!(!root.join("web/dev").exists());
     assert!(get(&addr, "1.0.0/").contains("First edition"));
     assert!(get(&addr, "dev/").contains("Second edition"));
     fs::write(root.join("LICENSE"), "New license").unwrap();

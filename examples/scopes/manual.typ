@@ -1,6 +1,6 @@
 #import "/package/lib.typ": manual, define-example, reference
 #import "@preview/tidy:0.4.3"
-#show: manual
+#show: manual.with(title: "Scopes")
 #show: define-example("sample", template: "Outer\n  // example\nEnd")
 
 ```sample

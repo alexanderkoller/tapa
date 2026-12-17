@@ -30,6 +30,10 @@ export class Compiler {
     this.bar.nextSibling.data = percent == null ? ' Typst' : ' ' + percent + '%'
   }
 
+  cancelPending() {
+    if (this.pending) this.stop()
+  }
+
   stop() {
     clearTimeout(this.delay)
     this.ready = false
