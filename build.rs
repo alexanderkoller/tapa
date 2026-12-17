@@ -64,7 +64,7 @@ fn main() {
     // Cargo adds the original manifest alongside the normalized one when
     // packaging for crates.io. A local --release build is still a checkout.
     if Path::new("Cargo.toml.orig").is_file() {
-        println!("cargo:rustc-env=TYPDOC_VERSION={version}");
+        println!("cargo:rustc-env=TAPA_VERSION={version}");
         return;
     }
     for input in INPUTS {
@@ -75,7 +75,7 @@ fn main() {
     let time = build_time();
     let time = time.format("%Y-%m-%dT%H:%M:%SZ");
     println!(
-        "cargo:rustc-env=TYPDOC_VERSION={version} (built {time}, git {})",
+        "cargo:rustc-env=TAPA_VERSION={version} (built {time}, git {})",
         revision()
     );
 }

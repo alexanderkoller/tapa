@@ -11,7 +11,7 @@
 /// Display a call to `tile` even when the manual has no definition of
 /// `tile`. The source is a raw block, so Typst leaves the call unevaluated.
 ///
-/// ```typdoc
+/// ```tapa
 /// #code(raw("#tile(size: 24pt)", lang: "typ", block: true))
 /// ```
 /// -> content
@@ -27,7 +27,7 @@
 ///
 /// Here the illustration uses the same side length as the surrounding text.
 ///
-/// ```typdoc
+/// ```tapa
 /// #let side = 18pt
 /// A square with side length #side.
 /// #preview(inset: 4pt)[#square(size: side, fill: teal)]
@@ -94,7 +94,7 @@
 
 // Named fences follow ordinary show-rule scope. Keep the matching stack so a
 // reference can carry those same rules into its separate bundle documents.
-#let _rules = state("typdoc.rules", ())
+#let _rules = state("tapa.rules", ())
 
 /// Move this chapter to the website’s API overview, with a page per definition.
 /// The paged manual keeps the chapter in the document flow.
@@ -102,7 +102,7 @@
 /// Wrap the heading and introductory text together with the reference
 /// so that all three appear on the API tab.
 ///
-/// ```typdoc
+/// ```tapa
 /// #import "@preview/tidy:0.4.3"
 /// #api[
 ///   = Shapes reference
@@ -116,7 +116,7 @@
   body,
 ) = context {
   if _target() == "html" {
-    [#metadata(body) <typdoc-api>]
+    [#metadata(body) <tapa-api>]
   } else { body }
 }
 
@@ -129,7 +129,7 @@
 /// The definition stays in the program, but the listing contains only
 /// the call. The call occupies line 2 after the markers are removed.
 ///
-/// ```typdoc
+/// ```tapa
 /// #let parts = split-example(
 ///   "#let side = 12pt\n// begin\n#square(size: side)\n// end"
 /// )
@@ -176,7 +176,7 @@
 /// Keep the definition of `side` in the program while showing only the
 /// call to `square`. The result below is the listing that readers see.
 ///
-/// ```typdoc
+/// ```tapa
 /// #example(
 ///   "#let side = 12pt\n// begin\n#square(size: side)\n// end",
 /// )
@@ -193,7 +193,7 @@
   highlighter: _zebraw.zebraw,
   /// Source highlighting language.
   lang: "typ",
-  /// Show the result below the listing when building with the Typdoc CLI.
+  /// Show the result below the listing when building with the Tapa CLI.
   preview: false,
 ) = context {
   let program = split-example(_text(source))
@@ -209,16 +209,16 @@
   let key = if preview { json.encode((program.main, inputs)) }
   if _target() == "html" {
     let spec = (main: program.main, focus: program.focus, files: inputs, display: display, preview: key)
-    [#metadata(spec) <typdoc-example>]
-    let index = query(selector(<typdoc-example>).before(here())).len()
+    [#metadata(spec) <tapa-example>]
+    let index = query(selector(<tapa-example>).before(here())).len()
     html.elem("div", attrs: (class: "example", data-example: str(index)), {
       listing
-      if preview { html.elem("div", attrs: (data-typdoc-preview: str(index))) }
+      if preview { html.elem("div", attrs: (data-tapa-preview: str(index))) }
     })
   } else {
     if highlighter != none { highlighter(listing, lang: false) } else { listing }
     if preview {
-      let svg = sys.inputs.at("typdoc-previews", default: (:)).at(key, default: none)
+      let svg = sys.inputs.at("tapa-previews", default: (:)).at(key, default: none)
       if svg != none { block(image(svg, format: "svg", width: 100%)) }
     }
   }
@@ -229,7 +229,7 @@
 /// Inspect the program that a template produces. The two markers enclose
 /// the inserted line so that `split-example` can recover the listing.
 ///
-/// ```typdoc
+/// ```tapa
 /// #let program = expand-example(
 ///   "#box(stroke: teal)[\n  // example\n]",
 ///   "A label",
@@ -283,9 +283,9 @@
 ///
 /// Define an `accent` block that sets the text color for every snippet.
 /// The listing below omits the setup. When you build a manual with this
-/// rule, Typdoc also renders the line in teal below the listing.
+/// rule, Tapa also renders the line in teal below the listing.
 ///
-/// ````typdoc
+/// ````tapa
 /// #show: define-example("accent", library: none,
 ///   template: "#set text(fill: teal)\n// example",
 /// )
@@ -344,7 +344,7 @@
 /// Read the documented functions from `shapes.typ` and insert them under
 /// a heading in the guide. The heading stays in the guide on the website.
 ///
-/// ```typdoc
+/// ```tapa
 /// #import "@preview/tidy:0.4.3"
 /// #let shapes = tidy.parse-module(read("shapes.typ"))
 /// = Drawing squares
@@ -358,7 +358,7 @@
   ..options,
 ) = context {
   if _target() == "html" {
-    [#metadata((doc, options)) <typdoc-reference>]
+    [#metadata((doc, options)) <tapa-reference>]
     html.elem("div", attrs: (class: "entries"), {
       for f in doc.functions + doc.variables {
         let suffix = if f in doc.functions { "()" } else { "" }
@@ -431,7 +431,7 @@
 // Wrap guide or reference content in the shared navigation and page layout.
 #let _page(title, root, body, section: "guide", custom: false, key: none) = {
   // A chapter moved out of the numbered guide is referenced by its title.
-  let ids = state("typdoc.anchors." + if key == none { section } else { key }, ("top", "layout", "links", "navigation", "chapters", "menu"))
+  let ids = state("tapa.anchors." + if key == none { section } else { key }, ("top", "layout", "links", "navigation", "chapters", "menu"))
   show heading: it => _heading(it, section, ids)
   show ref: it => {
     let dest = it.element
@@ -440,20 +440,20 @@
     } else { it }
   }
   let guide = section == "guide"
-  let managed = "typdoc-playground" in sys.inputs
-  let shared = root + if managed { "../_typdoc/" } else { "_typdoc/" }
+  let managed = "tapa-playground" in sys.inputs
+  let shared = root + if managed { "../_tapa/" } else { "_tapa/" }
   html.elem("link", attrs: (rel: "preload", href: shared + "fonts/LibertinusSerif-Regular.otf",
     "as": "font", type: "font/otf", crossorigin: "anonymous"))
   html.elem("link", attrs: (rel: "stylesheet", href: shared + "style.css"))
   if custom { html.elem("link", attrs: (rel: "stylesheet", href: root + "custom.css")) }
   html.elem("script", attrs: (defer: "", src: shared + "site.js",
-    data-playground: repr(sys.inputs.at("typdoc-playground", default: false))))
+    data-playground: repr(sys.inputs.at("tapa-playground", default: false))))
   html.elem("header", attrs: (class: "site-header"))[#html.elem("div", attrs: (class: "header-inner"))[
     #html.elem("button", attrs: (id: "menu", aria-label: "Toggle navigation", aria-expanded: "false", aria-controls: "navigation"))[☰]
     #html.elem("a", attrs: (href: root + "index.html", class: "brand"), title)
     #if managed { _versions() }
     #html.elem("a", attrs: (href: root + "index.html", class: "guide-link", aria-current: if guide { "page" } else { "false" }))[Guide]
-    #context if query(<typdoc-api>).len() > 0 or query(<typdoc-reference>).len() > 0 {
+    #context if query(<tapa-api>).len() > 0 or query(<tapa-reference>).len() > 0 {
       html.elem("a", attrs: (href: root + "api/index.html", class: "api-link", aria-current: if guide { "false" } else { "page" }))[API #html.elem("span")[reference]]
     }
     #html.elem("a", attrs: (class: "pdf-link", href: root + "manual.pdf"))[PDF ↗]
@@ -465,9 +465,9 @@
       #html.elem("div", attrs: (id: "links", class: "symbols"))[
         #context {
           let group = none
-          for item in query(<typdoc-reference>) {
-            if not guide and query(<typdoc-api>).len() > 0 {
-              let headings = query(heading.where(level: 2).after(<typdoc-api-start>).before(item.location()))
+          for item in query(<tapa-reference>) {
+            if not guide and query(<tapa-api>).len() > 0 {
+              let headings = query(heading.where(level: 2).after(<tapa-api-start>).before(item.location()))
               if headings.len() > 0 and headings.last().location() != group {
                 group = headings.last().location()
                 html.elem("div", attrs: (class: "group"), link(group, headings.last().body))
@@ -478,7 +478,12 @@
         }
       ]
     ]
-    #html.elem("main", attrs: (class: "content"), body)
+    #html.elem("main", attrs: (class: "content"))[
+      #body
+      #html.elem("footer", attrs: (class: "tapa-credit"))[
+        Online documentation generated by #link("https://alexanderkoller.github.io/tapa")[Tapa #toml("typst.toml").package.version].
+      ]
+    ]
     #html.elem("aside", attrs: (class: "outline", aria-label: if guide { "In this chapter" } else { "On this page" }))
   ]
 }
@@ -490,7 +495,7 @@
       html.elem("div", attrs: (class: "entries"), _symbols(item.value.first()))
     }
   } else {
-    [#metadata(none) <typdoc-api-start>]
+    [#metadata(none) <tapa-api-start>]
     for chapter in chapters {
       let body = chapter.value
       let rules = _rules.at(chapter.location())
@@ -502,7 +507,7 @@
 }
 
 #let _site(title, body, description, introduction, css) = {
-  let shared = "_typdoc/"
+  let shared = "_tapa/"
   if css != none { asset("custom.css", if type(css) == str { bytes(css) } else { css }) }
   let page = _page.with(custom: css != none)
   for file in ("LibertinusSerif-Regular.otf", "OFL.txt") {
@@ -518,8 +523,8 @@
     #body
   ]))
   context {
-    let chapters = query(<typdoc-api>)
-    let references = query(<typdoc-reference>)
+    let chapters = query(<tapa-api>)
+    let references = query(<tapa-reference>)
     if chapters.len() > 0 or references.len() > 0 {
       document("api/index.html", title: [API reference · #title],
         page(title, "../", _overview(chapters, references), section: "overview"))
@@ -539,7 +544,7 @@
         }
       }
     }
-    asset("examples.json", bytes(json.encode(query(<typdoc-example>).map(p => p.value))))
+    asset("examples.json", bytes(json.encode(query(<tapa-example>).map(p => p.value))))
   }
 }
 
@@ -548,10 +553,10 @@
 ///
 /// Place the rule before the first heading. This guide uses only built-in
 /// Typst functions, so its examples need no library import. The preview
-/// shows the heading and listing. Building the guide with Typdoc also
+/// shows the heading and listing. Building the guide with Tapa also
 /// renders the square.
 ///
-/// ````typdoc
+/// ````tapa
 /// #show: manual.with(title: "Shapes", library: none)
 ///
 /// = Drawing a square

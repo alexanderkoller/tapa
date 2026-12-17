@@ -1,4 +1,4 @@
-// Run against Typdoc's own manual with Playwright and Chromium (see README).
+// Run against Tapa's own manual with Playwright and Chromium (see README).
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 

@@ -19,7 +19,7 @@ use versions::Publication;
 #[derive(Parser)]
 #[command(
     about = "Build a website and PDF from one Typst manual",
-    version = env!("TYPDOC_VERSION"),
+    version = env!("TAPA_VERSION"),
     disable_help_subcommand = true
 )]
 enum Command {
@@ -154,7 +154,7 @@ impl Project {
         report::stage("Building the documentation");
         let bundle: Bundle = compiler
             .compile(&self.entry)
-            .context("building the website (use #show: manual after importing typdoc)")?;
+            .context("building the website (use #show: manual after importing Tapa)")?;
         let files =
             typst_bundle::export(&bundle, &Default::default()).map_err(|e| anyhow!("{e:?}"))?;
         let stage = publication.stage()?;

@@ -202,18 +202,18 @@ async function checkTheme(browser, root, width) {
 }
 
 async function main() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'typdoc-render-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tapa-render-'))
   try {
     for (const mode of ['inline', 'compressed']) {
       const out = path.join(root, mode)
-      execFileSync(process.env.TYPDOC || 'target/debug/typdoc', [
+      execFileSync(process.env.TAPA || 'target/debug/tapa', [
         'build', 'tests/fixtures/manual.typ', '--out', out, '--no-playground',
         ...(mode === 'inline' ? ['--inline'] : [])
       ])
       checkPrint(path.join(out, 'manual.pdf'))
     }
     const styled = path.join(root, 'styled')
-    execFileSync(process.env.TYPDOC || 'target/debug/typdoc', [
+    execFileSync(process.env.TAPA || 'target/debug/tapa', [
       'build', 'tests/fixtures/styled.typ', '--out', styled
     ])
     checkStyledPrint(path.join(styled, 'manual.pdf'))

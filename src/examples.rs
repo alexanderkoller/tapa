@@ -144,7 +144,7 @@ fn verify_one(world: &mut Compiler, example: &Value, n: usize) -> Result<Render>
                 .into(),
         ),
     );
-    let render = id("__typdoc_render.typ")?;
+    let render = id("__tapa_render.typ")?;
     for (path, text) in example["files"].as_object().context("missing files")? {
         let file = id(path)?;
         ensure!(
@@ -162,7 +162,7 @@ fn verify_one(world: &mut Compiler, example: &Value, n: usize) -> Result<Render>
         );
         world.overlay.insert(render, Source::new(render, code));
         let doc = world
-            .compile::<PagedDocument>("__typdoc_render.typ")
+            .compile::<PagedDocument>("__tapa_render.typ")
             .with_context(|| format!("Example {} failed to compile", n + 1))?;
         if example["preview"] == true {
             let svg = typst_svg::svg_merged(&doc, &Default::default(), typst::layout::Abs::pt(6.));

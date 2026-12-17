@@ -120,9 +120,9 @@ pub fn optimize(
             continue;
         }
         let mut source = fs::read_to_string(&path)?;
-        if source.contains("data-typdoc-preview") {
+        if source.contains("data-tapa-preview") {
             for (index, svg) in previews {
-                let slot = format!(r#"<div data-typdoc-preview="{index}"></div>"#);
+                let slot = format!(r#"<div data-tapa-preview="{index}"></div>"#);
                 if source.contains(&slot) {
                     source = source.replace(&slot, &format!("<figure>{svg}</figure>"));
                 }

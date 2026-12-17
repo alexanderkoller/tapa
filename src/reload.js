@@ -1,5 +1,5 @@
 (() => {
-  const key = "typdoc.scroll:" + location.pathname;
+  const key = "tapa.scroll:" + location.pathname;
   const scroll = sessionStorage.getItem(key);
   if (scroll !== null) {
     sessionStorage.removeItem(key);
@@ -11,7 +11,7 @@
   document.body.append(message);
   async function check() {
     try {
-      const state = await (await fetch("/__typdoc_status", {cache:"no-store"})).json();
+      const state = await (await fetch("/__tapa_status", {cache:"no-store"})).json();
       if (state.revision !== REVISION) {
         sessionStorage.setItem(key, scrollY);
         location.reload();

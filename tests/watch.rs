@@ -37,7 +37,7 @@ fn get(addr: &str, path: &str) -> String {
 fn wait(addr: &str, revision: u64, error: bool) {
     let start = Instant::now();
     loop {
-        let state: serde_json::Value = serde_json::from_str(&get(addr, "__typdoc_status")).unwrap();
+        let state: serde_json::Value = serde_json::from_str(&get(addr, "__tapa_status")).unwrap();
         if state["revision"] == revision && state["error"].is_string() == error {
             return;
         }
@@ -62,7 +62,7 @@ fn rebuilds_on_included_files_and_recovers() {
     let stdout = fs::File::create(&log).unwrap();
     let stderr = stdout.try_clone().unwrap();
     let _proc = Watch(
-        Command::new(env!("CARGO_BIN_EXE_typdoc"))
+        Command::new(env!("CARGO_BIN_EXE_tapa"))
             .current_dir(tmp.path())
             .args(["watch", "--port", "0"])
             .stdout(Stdio::from(stdout))
@@ -99,7 +99,7 @@ fn rebuilds_on_included_files_and_recovers() {
     let first = get(addr, "");
     let pdf = get_bytes(addr, "manual.pdf");
     assert!(pdf.starts_with(b"%PDF-"));
-    assert!(first.contains("First edition") && first.contains("__typdoc_status"));
+    assert!(first.contains("First edition") && first.contains("__tapa_status"));
     wait(addr, 1, false);
     assert!(!tmp.path().join("web").exists());
     assert!(!tmp.path().join("dist").exists());
@@ -137,18 +137,18 @@ asset("examples.json", bytes(json.encode((
     fs::write(&site, source).unwrap();
     fs::write(&lib, "Original").unwrap();
     assert!(
-        Command::new(env!("CARGO_BIN_EXE_typdoc"))
+        Command::new(env!("CARGO_BIN_EXE_tapa"))
             .current_dir(root)
             .args(["build", "--release", "1.0.0"])
             .status()
             .unwrap()
             .success()
     );
-    let published = fs::read(root.join("web/_typdoc/versions.json")).unwrap();
+    let published = fs::read(root.join("web/_tapa/versions.json")).unwrap();
     let archived = fs::read(root.join("web/index.html")).unwrap();
     let stdout = fs::File::create(&log).unwrap();
     let _proc = Watch(
-        Command::new(env!("CARGO_BIN_EXE_typdoc"))
+        Command::new(env!("CARGO_BIN_EXE_tapa"))
             .current_dir(root)
             .args(["watch", "--port", "0"])
             .stderr(stdout.try_clone().unwrap())
@@ -176,10 +176,10 @@ asset("examples.json", bytes(json.encode((
     let bundle = || get_bytes(&addr, "runtime/sources.json.gz");
     let original = bundle();
     let catalog: serde_json::Value =
-        serde_json::from_str(&get(&addr, "_typdoc/versions.json")).unwrap();
+        serde_json::from_str(&get(&addr, "_tapa/versions.json")).unwrap();
     assert_eq!(catalog["versions"], serde_json::json!(["1.0.0", "dev"]));
     assert!(get(&addr, "1.0.0/").contains("First edition"));
-    assert!(get(&addr, "_typdoc/runtime/play.js").contains("openExample"));
+    assert!(get(&addr, "_tapa/runtime/play.js").contains("openExample"));
     assert_eq!(stages(), (1, 0, 1));
 
     let revised = source.replace("First edition", "Second edition");
@@ -201,7 +201,7 @@ asset("examples.json", bytes(json.encode((
     assert_eq!(stages(), (1, 3, 2));
     assert_ne!(bundle(), original);
     assert_eq!(
-        fs::read(root.join("web/_typdoc/versions.json")).unwrap(),
+        fs::read(root.join("web/_tapa/versions.json")).unwrap(),
         published
     );
     assert_eq!(fs::read(root.join("web/index.html")).unwrap(), archived);
@@ -219,7 +219,7 @@ fn serves_the_generated_unicode_symbol_url() {
     let log = tmp.path().join("watch.log");
     let stdout = fs::File::create(&log).unwrap();
     let _proc = Watch(
-        Command::new(env!("CARGO_BIN_EXE_typdoc"))
+        Command::new(env!("CARGO_BIN_EXE_tapa"))
             .args([
                 "watch",
                 "tests/fixtures/links.typ",

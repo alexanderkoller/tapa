@@ -237,9 +237,9 @@ export async function openExample(box, spec) {
     timer = setTimeout(async () => {
       const width = pageWidth()
       const project = Object.fromEntries(Object.entries(state.files).map(([path, text]) => ['/' + path, text]))
-      project['/__typdoc_render.typ'] =
+      project['/__tapa_render.typ'] =
         '#set page(width: ' + width + 'pt, height: auto, margin: 4pt)\n#set text(size: 12pt)\n#include "main.typ"'
-      const result = await compiler.compile('/__typdoc_render.typ', project, status)
+      const result = await compiler.compile('/__tapa_render.typ', project, status)
       if (closed || job !== revision || result.cancelled) return
       if (result.error) {
         const d = result.diagnostics?.find((d) => d.severity === 'error') || result.diagnostics?.[0]

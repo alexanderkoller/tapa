@@ -2,16 +2,16 @@
 #import "@preview/tidy:0.4.3"
 
 #let summary = [
-  Typdoc turns a Typst manual into a website and a PDF. It runs your
+  Tapa turns a Typst manual into a website and a PDF. It runs your
   examples and builds an API reference from your source comments.
 ]
-#set document(title: "Typdoc")
+#set document(title: "Tapa")
 #set page(margin: (x: 25mm, y: 19mm), numbering: "1")
 #set text(size: 10pt)
-#show: manual.with(title: "Typdoc", description: summary, library: "examples/minimal/lib.typ")
+#show: manual.with(title: "Tapa", description: summary, library: "examples/minimal/lib.typ")
 #let paged(body) = context if target() == "paged" { body }
 #paged[
-  #text(size: 26pt, weight: "bold")[Typdoc]
+  #text(size: 26pt, weight: "bold")[Tapa]
   #parbreak()
   #summary
 ]
@@ -23,7 +23,7 @@ draw two squares of different sizes, then document the `size` argument.
 
 == Set up the project
 
-Start in a checkout of the #link("https://github.com/alexanderkoller/typdoc")[Typdoc repository]
+Start in a checkout of the #link("https://github.com/alexanderkoller/tapa")[Tapa repository]
 with Rust and Cargo installed. On macOS or Linux, the installer builds
 the program and links the Typst package to this checkout. It checks both
 by building a small manual. Keep the checkout in place while using the
@@ -45,7 +45,7 @@ The second file, *`manual.typ`*, contains the instructions for the reader.
 Here is the complete first version.
 
 ````typ
-#import "@local/typdoc:0.1.0": manual
+#import "@local/tapa:0.1.0": manual
 #show: manual.with(title: "Shapes")
 
 = Drawing a square
@@ -59,7 +59,7 @@ Use `tile()` for a 16 pt square. Pass `size` to change the side length.
 
 == Check the result
 
-Run `typdoc watch` and open #link("http://127.0.0.1:8798/")[http://127.0.0.1:8798/].
+Run `tapa watch` and open #link("http://127.0.0.1:8798/")[http://127.0.0.1:8798/].
 Under *Drawing a square* you should see the two calls and their result.
 
 ```example
@@ -75,17 +75,17 @@ have the same size. Open *PDF* to check the printed version. Restore
 = How an example gets its result <sec:examples>
 
 The first line of `manual.typ` imports only `manual`. How, then, can the
-example call `tile`? The answer is that Typdoc compiles two separate
+example call `tile`? The answer is that Tapa compiles two separate
 Typst documents.
 
 The first document is the manual itself. The line
 `#show: manual.with(title: "Shapes")` applies a Typst show rule to the
 rest of this document. The rule recognizes a code block whose opening
-backticks carry the name `example`. It records the code for Typdoc to
+backticks carry the name `example`. It records the code for Tapa to
 run. A block named `typ` simply displays code, which is useful when you
 want to discuss an incomplete expression.
 
-The second document is the example. For each `example` block, Typdoc
+The second document is the example. For each `example` block, Tapa
 constructs a separate program called `main.typ`. By default it adds an
 import of the file `lib.typ` next to the manual. For Shapes the program is
 
@@ -94,7 +94,7 @@ import of the file `lib.typ` next to the manual. For Shapes the program is
 #tile() #tile(size: 32pt)
 ```
 
-The import makes `tile` available to the example. Typdoc compiles this
+The import makes `tile` available to the example. Tapa compiles this
 program and places the result below the two calls. The website’s *Copy*
 button copies just the calls. *Try it!* opens the program with its import
 so the reader can edit and rerun it. These edits stay in the browser.
@@ -103,7 +103,7 @@ Reloading the page discards them.
 == Choose the library for your examples
 
 When you adapt Shapes to your own project, keep the two imports distinct.
-The import `#import "@local/typdoc:0.1.0": manual` loads Typdoc itself.
+The import `#import "@local/tapa:0.1.0": manual` loads Tapa itself.
 The `library` argument of `manual` locates the package you are documenting.
 If you move the Shapes function to `src/shapes.typ`, change the show rule
 to match.
@@ -125,7 +125,7 @@ readers need it to understand the code. Later we will see how to supply
 the same definition to several examples.
 
 If you only want to illustrate content already defined in the manual,
-import `preview` from Typdoc and write `#preview[...]` around that content.
+import `preview` from Tapa and write `#preview[...]` around that content.
 It uses the manual’s definitions and produces an illustration without
 a separate editable program.
 
@@ -149,7 +149,7 @@ Replace the first import in `manual.typ` with these two lines. Keep the
 show rule and the rest of the guide.
 
 ```typ
-#import "@local/typdoc:0.1.0": manual, api, reference
+#import "@local/tapa:0.1.0": manual, api, reference
 #import "@preview/tidy:0.4.3"
 ```
 
@@ -202,7 +202,7 @@ supplies this line automatically.
 
 == Give a block a name
 
-Add `define-example` to the list of imports from `"@local/typdoc:0.1.0"`.
+Add `define-example` to the list of imports from `"@local/tapa:0.1.0"`.
 Insert the following rule and block in the guide, before `#api[`.
 The name `comparison` connects the block to its rule.
 
@@ -217,7 +217,7 @@ The name `comparison` connects the block to its rule.
 ```
 ````
 
-The template is a program with one missing piece. Typdoc replaces the
+The template is a program with one missing piece. Tapa replaces the
 line `// example` with the contents of the block. The marker must appear
 exactly once on a line of its own. The usual library import still comes
 first, so the complete program is
@@ -243,13 +243,13 @@ scope. Ordinary `example` blocks keep their original meaning. To limit a
 rule to one section, enclose the rule and its uses in a content block
 `#[...]`. A heading alone does not end a Typst scope.
 
-When a named block appears in a documentation comment, Typdoc uses the
+When a named block appears in a documentation comment, Tapa uses the
 rules active where you call `reference`. This is why the definition must
 precede that call even if the website displays the example on another page.
 
 == Show part of a single program
 
-For a single example, add `example` to the import from Typdoc and give it
+For a single example, add `example` to the import from Tapa and give it
 the complete program, including imports. Put `// begin` and `// end` on
 separate lines around the portion to display. The function defaults to
 a listing alone. Pass `preview: true` to show the result as well.
@@ -293,7 +293,7 @@ The `lang` argument selects the highlighting language for the listing.
 ```
 ````
 
-Typdoc now creates two files for the example. It puts the three numbers
+Tapa now creates two files for the example. It puts the three numbers
 in `sizes.csv` and the program in `main.typ`. Since the numbers already
 have a destination, the template needs no `// example` marker. The
 automatic import still makes `tile` available in `main.typ`.
@@ -330,7 +330,7 @@ files: ("sizes.csv": read("sizes.csv"))
 ```
 
 The key on the left names the file inside each example. The expression
-on the right reads its contents when Typdoc compiles the manual. The
+on the right reads its contents when Tapa compiles the manual. The
 paths can differ. Reserve `main.typ` for the program itself.
 
 #paged(pagebreak(weak: true))
@@ -353,7 +353,7 @@ next to `manual.typ`. It changes the color of the site name.
 
 Replace the show rule in Shapes with the following lines. The first
 line sets the PDF margins. The show rule loads the stylesheet after
-Typdoc’s default styles on every web page.
+Tapa’s default styles on every web page.
 
 ```typ
 #set page(margin: 25mm)
@@ -385,20 +385,20 @@ keep the address ending in `#drawing`.
 
 == Check the examples before publication
 
-Typdoc compiles each web example at widths of 440 pt and 240 pt.
+Tapa compiles each web example at widths of 440 pt and 240 pt.
 A successful build tells you that the program ran at both widths.
 Check the results in a wide and a narrow browser window to see whether
 the labels remain readable and the illustrations fit. The PDF reuses
 the web examples’ results. A block that appears only in the PDF will
 therefore have a listing alone.
 
-If a build fails while `typdoc watch` is running, the previous page
+If a build fails while `tapa watch` is running, the previous page
 remains visible with an error message. Correct the source and save
-again. To see all Typst warnings, restart with `typdoc watch --verbose`.
+again. To see all Typst warnings, restart with `tapa watch --verbose`.
 If the default port is busy, choose another with `--port 9000`.
 
 If an example builds locally but fails in *Try it!*, check which files
-the edited program reads. The browser receives the dependencies Typdoc
+the edited program reads. The browser receives the dependencies Tapa
 observed during compilation. For instance, if changing a number causes
 the program to open a second CSV file for the first time, that file may
 be missing. Supply it explicitly with `files`. Computed imports and fonts
@@ -407,16 +407,16 @@ available only on your computer can also cause differences.
 #paged(pagebreak(weak: true))
 = Publish a manual <sec:publish>
 
-While you edit, `typdoc watch` serves a temporary copy of the development
+While you edit, `tapa watch` serves a temporary copy of the development
 manual. To keep the result, stop the server with Ctrl-C and run
-`typdoc build` in `shapes/`. The command writes a static site to `web/`.
+`tapa build` in `shapes/`. The command writes a static site to `web/`.
 Open `web/dev/manual.pdf` to inspect the PDF.
 
 *Check which files readers can download.* By default the website includes
 an editor with the example programs and their dependencies. If an example
 reads a private dataset to draw a chart, readers may receive the entire
 dataset. Use public sample data. To omit the editor and its dependency
-bundle, run `typdoc build --no-playground`. Typdoc still checks the examples
+bundle, run `tapa build --no-playground`. Tapa still checks the examples
 and publishes their listings and results.
 
 == Keep several versions online
@@ -426,26 +426,26 @@ your package. The default build updates the development edition in
 `web/dev/`. To keep the current Shapes manual as version 0.1.0, run
 
 ```sh
-typdoc build --release 0.1.0
+tapa build --release 0.1.0
 ```
 
-You now have two editions. Further runs of `typdoc build` update development
+You now have two editions. Further runs of `tapa build` update development
 and leave the 0.1.0 manual available through the version menu. The site’s
 home page opens the highest stable release. If there are only prereleases,
 it opens the highest one. With no releases it opens development.
 The preview server always opens development.
 
-For a package with a `typst.toml`, use `typdoc build --release` to read
+For a package with a `typst.toml`, use `tapa build --release` to read
 `package.version` from the nearest manifest between the manual and the
-project root. An explicit version must agree with that manifest. Typdoc
+project root. An explicit version must agree with that manifest. Tapa
 builds the files currently on disk, so check out the source for the
 intended release before you build it.
 
 == Upload the site
 
 Publish all of `web/` to a static HTTP server. The editions share files
-in `_typdoc/`, so uploading only `web/dev/` would leave the site without
-its styles and scripts. Include the hidden `.typdoc` markers and
+in `_tapa/`, so uploading only `web/dev/` would leave the site without
+its styles and scripts. Include the hidden `.tapa` markers and
 `.nojekyll`. Configure the server to serve JavaScript and WebAssembly
 with their correct media types. For figures that work with JavaScript
 disabled, build with `--inline`.
@@ -454,27 +454,27 @@ To use another directory, pass `--out PATH` to both commands. The build
 requires a dedicated directory and refuses to replace an unmarked
 nonempty one. If compilation fails, the previous site remains in place.
 
-== Build Typdoc’s own manual
+== Build Tapa’s own manual
 
 Both commands use `manual.typ` by default, then try a file named after
 `package.name` in `typst.toml`. You can also give the source path explicitly.
-From the Typdoc repository root, the following commands build this manual
+From the Tapa repository root, the following commands build this manual
 and preview it using the local Rust source.
 
 ```sh
-cargo run --locked -- build manual.typ --out dist/typdoc
-cargo run --locked -- watch manual.typ --out dist/typdoc
+cargo run --locked -- build manual.typ --out dist/tapa
+cargo run --locked -- watch manual.typ --out dist/tapa
 ```
 
 #paged(pagebreak(weak: true))
 #api[
-  = Typdoc API
+  = Tapa API
 
-  Import the functions you need from Typdoc’s `lib.typ`. The Shapes
+  Import the functions you need from Tapa’s `lib.typ`. The Shapes
   guide uses this import once it includes a reference chapter.
 
   ```typ
-  #import "@local/typdoc:0.1.0": manual, api, reference
+  #import "@local/tapa:0.1.0": manual, api, reference
   ```
 
   #let docs = tidy.parse-module(read("package/lib.typ"))
@@ -484,7 +484,7 @@ cargo run --locked -- watch manual.typ --out dist/typdoc
     section.variables = ()
     reference(section, show-outline: false)
   }
-  #show: define-example("typdoc", library: "package/lib.typ")
+  #show: define-example("tapa", library: "package/lib.typ")
 
   == Write a manual
   Start with `manual` to configure the document. Use `code` to display
@@ -498,7 +498,7 @@ cargo run --locked -- watch manual.typ --out dist/typdoc
   chapter in `api` to give those entries their own tab on the website.
 
   #[
-    #show: define-example("typdoc", library: "package/lib.typ",
+    #show: define-example("tapa", library: "package/lib.typ",
       files: ("shapes.typ": read("examples/minimal/lib.typ")),
     )
     #group("reference", "api")

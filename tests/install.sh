@@ -19,8 +19,8 @@ esac
 mkdir -p "$HOME"
 cd "$HOME"
 "$repo/install.sh"
-test -x "$CARGO_INSTALL_ROOT/bin/typdoc"
-parent="$data/typst/packages/local/typdoc"
+test -x "$CARGO_INSTALL_ROOT/bin/tapa"
+parent="$data/typst/packages/local/tapa"
 links=("$parent"/*)
 [[ ${#links[@]} == 1 ]]
 link=${links[0]}

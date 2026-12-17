@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
 fn build(dir: &Path, args: &[&str], success: bool) {
-    let output = Command::new(env!("CARGO_BIN_EXE_typdoc"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tapa"))
         .current_dir(dir)
         .arg("build")
         .args(args)
@@ -16,7 +16,7 @@ fn build(dir: &Path, args: &[&str], success: bool) {
     );
 }
 fn catalog(out: &Path) -> Value {
-    serde_json::from_slice(&fs::read(out.join("_typdoc/versions.json")).unwrap()).unwrap()
+    serde_json::from_slice(&fs::read(out.join("_tapa/versions.json")).unwrap()).unwrap()
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn shared_theme_and_edition_specific_examples() {
     let tmp = tempfile::tempdir().unwrap();
     let out = tmp.path();
     let build = |args: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_typdoc"))
+        let output = Command::new(env!("CARGO_BIN_EXE_tapa"))
             .args(["build", "examples/minimal/manual.typ", "--out"])
             .arg(out)
             .args(args)
@@ -112,13 +112,13 @@ fn shared_theme_and_edition_specific_examples() {
     build(&["--release", "1.2.0"]);
     let release = out.join("1.2.0/api/tile/index.html");
     let html = fs::read_to_string(&release).unwrap();
-    assert!(html.contains("../../../_typdoc/site.js") && html.contains("data-edition=\"1.2.0\""));
+    assert!(html.contains("../../../_tapa/site.js") && html.contains("data-edition=\"1.2.0\""));
     build(&[]);
     assert_eq!(html, fs::read_to_string(release).unwrap());
     assert!(
         fs::read_to_string(out.join("api/tile/index.html"))
             .unwrap()
-            .contains("../../_typdoc/site.js")
+            .contains("../../_tapa/site.js")
     );
     assert!(
         fs::read_to_string(out.join("dev/index.html"))
@@ -129,14 +129,14 @@ fn shared_theme_and_edition_specific_examples() {
         catalog(out)["pages"]["dev"],
         json!(["api/index.html", "api/tile/index.html"])
     );
-    assert!(out.join("_typdoc/runtime/editor.js").exists());
+    assert!(out.join("_tapa/runtime/editor.js").exists());
     assert!(out.join("1.2.0/runtime/sources.json.gz").exists());
     assert!(!out.join("1.2.0/runtime/editor.js").exists());
     assert!(out.join("dev/runtime/sources.json.gz").is_file());
     assert!(html.contains(r#"data-playground="true""#));
     build(&["--no-playground"]);
     assert!(!out.join("dev/runtime").exists());
-    assert!(out.join("_typdoc/runtime/editor.js").is_file());
+    assert!(out.join("_tapa/runtime/editor.js").is_file());
     assert_eq!(
         html,
         fs::read_to_string(out.join("1.2.0/api/tile/index.html")).unwrap()
@@ -146,9 +146,9 @@ fn shared_theme_and_edition_specific_examples() {
 #[test]
 fn cli_version_is_embedded_and_independent_of_the_current_project() {
     let dir = tempfile::tempdir().unwrap();
-    let version = format!("typdoc {}", env!("CARGO_PKG_VERSION"));
+    let version = format!("tapa {}", env!("CARGO_PKG_VERSION"));
     let run = |arg: &str| {
-        let output = Command::new(env!("CARGO_BIN_EXE_typdoc"))
+        let output = Command::new(env!("CARGO_BIN_EXE_tapa"))
             .current_dir(dir.path())
             .env("GITHUB_SHA", "0000000000000000000000000000000000000000")
             .env("SOURCE_DATE_EPOCH", "0")
@@ -161,7 +161,7 @@ fn cli_version_is_embedded_and_independent_of_the_current_project() {
     };
     let output = run("--version");
     assert_eq!(output, run("-V"));
-    assert_eq!(output, format!("typdoc {}\n", env!("TYPDOC_VERSION")));
+    assert_eq!(output, format!("tapa {}\n", env!("TAPA_VERSION")));
     if Path::new("Cargo.toml.orig").is_file() {
         assert_eq!(output, format!("{version}\n"));
     } else {

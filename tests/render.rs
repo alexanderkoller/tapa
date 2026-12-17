@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
 fn build(entry: &Path, out: &Path, errors: &[&str]) {
-    let result = Command::new(env!("CARGO_BIN_EXE_typdoc"))
+    let result = Command::new(env!("CARGO_BIN_EXE_tapa"))
         .arg("build")
         .arg(entry)
         .arg("--out")
@@ -54,7 +54,7 @@ fn editable_sources_listings_and_color_swatches_agree() {
     let fragment = format!("<main {body}</main>");
     let doc = roxmltree::Document::parse(&fragment).unwrap();
     assert!(!body.contains("Palette reference"));
-    assert!(!body.contains("data-typdoc-preview"));
+    assert!(!body.contains("data-tapa-preview"));
     let data = archive(&out.join("index.figures.json.gz"));
     let figures = data["figures"].as_array().unwrap();
     assert_eq!(figures.len(), 4);
@@ -162,7 +162,7 @@ fn failed_late_stages_leave_the_previous_publication_intact() {
             "manual.pdf",
             "examples.json",
             "index.figures.json.gz",
-            "_typdoc/versions.json",
+            "_tapa/versions.json",
             "runtime/sources.json.gz",
         ]
         .map(|file| fs::read(out.join(file)).unwrap())
@@ -178,8 +178,8 @@ fn failed_late_stages_leave_the_previous_publication_intact() {
             &["Example 2 failed", "mobile failure"],
         ),
         (
-            r#"#example("Test", files: ("__typdoc_render.typ": "x"))"#,
-            &["reserved path __typdoc_render.typ"],
+            r#"#example("Test", files: ("__tapa_render.typ": "x"))"#,
+            &["reserved path __tapa_render.typ"],
         ),
         (
             r#"#context if target() == "paged" { panic("print failure") }"#,
@@ -211,7 +211,7 @@ fn case_only_symbols_never_overwrite_each_other() {
                 "index.html",
                 "dev/index.html",
                 "manual.pdf",
-                "_typdoc/versions.json",
+                "_tapa/versions.json",
                 "api/café/index.html",
             ]
             .map(|file| fs::read(out.join(file)).unwrap())

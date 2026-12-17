@@ -22,7 +22,7 @@ pub fn listen(server: &Server, root: &Path, live: Option<Live>) -> Result<()> {
         let path = req.url().split('?').next().unwrap().trim_start_matches('/');
         let revision = if let Some(live) = &live {
             let state = live.read().unwrap();
-            if path == "__typdoc_status" {
+            if path == "__tapa_status" {
                 let data = serde_json::json!({"revision":state.revision,"error":state.error});
                 let _ =
                     req.respond(Response::from_string(data.to_string()).with_header(

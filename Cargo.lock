@@ -2553,6 +2553,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "tapa"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "comemo",
+ "flate2",
+ "include_dir",
+ "percent-encoding",
+ "quick-xml 0.41.0",
+ "roxmltree",
+ "semver",
+ "serde_json",
+ "signal-hook",
+ "tempfile",
+ "terminal_size",
+ "tiny_http",
+ "toml 1.2.3+spec-1.1.0",
+ "typst",
+ "typst-bundle",
+ "typst-kit",
+ "typst-layout",
+ "typst-pdf",
+ "typst-svg",
+ "unicode-width",
+]
+
+[[package]]
 name = "tar"
 version = "0.4.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2795,35 +2824,6 @@ dependencies = [
  "serde",
  "serde_derive",
  "syntect",
-]
-
-[[package]]
-name = "typdoc"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "clap",
- "comemo",
- "flate2",
- "include_dir",
- "percent-encoding",
- "quick-xml 0.41.0",
- "roxmltree",
- "semver",
- "serde_json",
- "signal-hook",
- "tempfile",
- "terminal_size",
- "tiny_http",
- "toml 1.2.3+spec-1.1.0",
- "typst",
- "typst-bundle",
- "typst-kit",
- "typst-layout",
- "typst-pdf",
- "typst-svg",
- "unicode-width",
 ]
 
 [[package]]

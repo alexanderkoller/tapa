@@ -2,7 +2,7 @@ use quick_xml::{Reader, events::Event};
 use std::{collections::BTreeSet, fs, io::Read, path::Path, process::Command};
 
 fn build(example: &str, out: &Path, options: &[&str]) {
-    let output = Command::new(env!("CARGO_BIN_EXE_typdoc"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tapa"))
         .arg("build")
         .arg(format!(
             "examples/{example}/{}",
@@ -87,7 +87,7 @@ fn pergamon() {
     assert!(cite.contains("href=\"../index.html#") && cite.contains("href=\"../../index.html\""));
     assert!(guide.contains("class=\"version\""));
     for file in ["editor.js", "editor-deps.js", "editor-licenses.txt"] {
-        assert!(dir.join("_typdoc/runtime").join(file).is_file());
+        assert!(dir.join("_tapa/runtime").join(file).is_file());
     }
     assert!(guide.contains(r#"id="builtin-citation-styles""#));
     assert!(cite.contains(r#"id="form""#));
@@ -158,7 +158,7 @@ fn scoped_examples_follow_references() {
     build("scopes", tmp.path(), &["--inline"]);
     let examples: Vec<serde_json::Value> =
         serde_json::from_slice(&fs::read(tmp.path().join("examples.json")).unwrap()).unwrap();
-    assert!(tmp.path().join("_typdoc/runtime/editor.js").is_file());
+    assert!(tmp.path().join("_tapa/runtime/editor.js").is_file());
     assert_eq!(examples.len(), 7);
     assert_eq!(
         examples[0]["main"],
@@ -180,7 +180,7 @@ fn scoped_examples_follow_references() {
     );
     let api = fs::read_to_string(tmp.path().join("api/tile/index.html")).unwrap();
     assert!(api.contains("data-example=\"5\"") && api.contains("data-example=\"6\""));
-    assert!(!api.contains("data-typdoc-preview"));
+    assert!(!api.contains("data-tapa-preview"));
     assert!(api.contains("<svg"));
 }
 
@@ -193,7 +193,7 @@ fn filters_only_the_two_expected_html_warnings() {
     )
     .unwrap();
     for verbose in [false, true] {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_typdoc"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tapa"));
         command.current_dir(dir.path()).arg("build");
         if verbose {
             command.arg("--verbose");
@@ -220,6 +220,7 @@ fn discovers_package_manual_and_resolves_duplicate_anchors() {
     fs::create_dir(root.join("package")).unwrap();
     for file in [
         "lib.typ",
+        "typst.toml",
         "style.css",
         "site.js",
         "fonts/LibertinusSerif-Regular.otf",
@@ -246,7 +247,7 @@ fn discovers_package_manual_and_resolves_duplicate_anchors() {
 "#,
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_typdoc"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tapa"))
         .current_dir(root)
         .arg("build")
         .output()

@@ -47,7 +47,7 @@ impl Compiler {
         let mut fonts = FontStore::new();
         fonts.extend(fonts::embedded());
         fonts.extend(fonts::system());
-        let packages = SystemPackages::new(SystemDownloader::new("typdoc/0.1"));
+        let packages = SystemPackages::new(SystemDownloader::new("tapa/0.1"));
         Ok(Self {
             reads: None,
             library: LazyHash::new(
@@ -85,9 +85,9 @@ impl Compiler {
         if edition != "dev" {
             inputs.insert("version".into(), Value::Str(edition.into()));
         }
-        inputs.insert("typdoc-playground".into(), Value::Bool(playground));
+        inputs.insert("tapa-playground".into(), Value::Bool(playground));
         if !previews.is_empty() {
-            inputs.insert("typdoc-previews".into(), Value::Dict(previews));
+            inputs.insert("tapa-previews".into(), Value::Dict(previews));
         }
         self.library = LazyHash::new(
             Library::builder()
@@ -246,17 +246,17 @@ mod tests {
         let html = |path: &str| std::str::from_utf8(files[path].as_slice()).unwrap();
         let guide = html("index.html");
         assert!(!guide.contains("data-edition"));
-        assert!(guide.contains(r#"href="_typdoc/style.css""#));
-        assert!(html("api/paint/index.html").contains(r#"src="../../_typdoc/site.js""#));
+        assert!(guide.contains(r#"href="_tapa/style.css""#));
+        assert!(html("api/paint/index.html").contains(r#"src="../../_tapa/site.js""#));
         assert_eq!(
-            files["_typdoc/style.css"].as_slice(),
+            files["_tapa/style.css"].as_slice(),
             include_bytes!("../package/style.css")
         );
         let specs: Vec<serde_json::Value> = serde_json::from_str(html("examples.json"))?;
         assert_eq!(specs.len(), 3);
-        assert_eq!(guide.matches("data-typdoc-preview").count(), 2);
+        assert_eq!(guide.matches("data-tapa-preview").count(), 2);
         for (i, spec) in specs.iter().take(2).enumerate() {
-            assert!(guide.contains(&format!(r#"data-typdoc-preview="{i}""#)));
+            assert!(guide.contains(&format!(r#"data-tapa-preview="{i}""#)));
             let key: serde_json::Value = serde_json::from_str(spec["preview"].as_str().unwrap())?;
             assert_eq!(key, serde_json::json!([spec["main"], spec["files"]]));
         }

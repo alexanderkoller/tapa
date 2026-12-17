@@ -43,7 +43,7 @@ for (const box of main.querySelectorAll("[data-example]")) {
       console.error(error);
       button.textContent = "Retry editor";
       failure.textContent = location.protocol === "file:"
-        ? "Try it! needs a web server. Open the preview URL from typdoc watch."
+        ? "Try it! needs a web server. Open the preview URL from tapa watch."
         : "Could not open the editor. " + error.message;
       failure.hidden = false;
     } finally {

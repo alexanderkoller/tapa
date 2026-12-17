@@ -1,22 +1,33 @@
-# typdoc
+# Tapa
 
-A prototype for publishing ordinary Typst manuals with Tidy references. The
+**Typst API Publishing Assistant**
+
+Tapa publishes ordinary Typst manuals with Tidy references. The
 Typst package generates the HTML pages and links. One Rust binary embeds
 Typst 0.15.1, verifies examples, compiles PDFs, optimizes SVGs and
 includes a browser playground. It can also serve the site on localhost.
 No Node, Python or external Typst executable is needed for the Rust build.
 
 **Try it!** is enabled by default for runnable examples. Before publishing,
-review the local files your examples read. Typdoc includes them in the
+review the local files your examples read. Tapa includes them in the
 site so readers can run the examples. Use `--no-playground` to keep static
 previews and example checks without bundling the editor or its dependencies.
 
-## Typdoc manual
+## Tapa manual
 
 Run `cargo run --locked -- watch` from this checkout to read
-[Typdoc’s own manual](manual.typ) and try the examples. To generate the
-site and PDF in `dist/typdoc/dev/`, run
-`cargo run --locked -- build manual.typ --out dist/typdoc`.
+[Tapa’s own manual](manual.typ) and try the examples. To generate the
+site and PDF in `dist/tapa/dev/`, run
+`cargo run --locked -- build manual.typ --out dist/tapa`.
+
+The [published manual](https://alexanderkoller.github.io/tapa/) is rebuilt
+on each push to `main`. The [Pages workflow](.github/workflows/documentation.yml)
+publishes all of `dist/tapa/` so the guide, API pages, PDF and playground
+share the same assets. A failed build leaves the previous site online.
+
+To enable deployment, open **Settings → Pages** and select **GitHub Actions**
+as the source under **Build and deployment**. To publish without a new push,
+open **Actions → Publish Tapa manual → Run workflow** and select `main`.
 
 ## Local installation
 
@@ -29,7 +40,7 @@ With Rust and Cargo installed, run this from the checkout on macOS or Linux.
 The installer builds the CLI with Cargo, links the [Typst package](package/)
 into your user package directory and verifies the installation by building
 a small website and PDF. It prints the import for the version in
-`package/typst.toml`, currently `#import "@local/typdoc:0.1.0": manual`.
+`package/typst.toml`, currently `#import "@local/tapa:0.1.0": manual`.
 
 Keep the checkout in place. Changes under `package/` are available on the
 next build. Rerun the installer after changing Rust code, embedded files
@@ -41,7 +52,7 @@ For a CLI-only install, use `cargo install --path . --locked`.
 
 ## CLI version
 
-Run `typdoc --version` (or `typdoc -V`) to identify the installed binary.
+Run `tapa --version` (or `tapa -V`) to identify the installed binary.
 Builds from a checkout include the UTC build time and abbreviated Git
 commit, even with `cargo build --release` or `./install.sh`. A `-dirty`
 suffix indicates uncommitted changes to the CLI build inputs. If Git
@@ -57,7 +68,7 @@ locally without publishing.
 From the repository root, try the [Pergamon manual](examples/pergamon/pergamon.typ).
 
 ```sh
-typdoc watch examples/pergamon/pergamon.typ
+tapa watch examples/pergamon/pergamon.typ
 ```
 
 Open [the guide](http://127.0.0.1:8798/), [a parameter](http://127.0.0.1:8798/api/print-bibliography/#sorting)
@@ -69,7 +80,7 @@ yourself. The [minimal example](examples/minimal/manual.typ) uses a path
 inside this repository. A local package works like this in `manual.typ`.
 
 ````typ
-#import "@local/typdoc:0.1.0": manual, reference
+#import "@local/tapa:0.1.0": manual, reference
 #import "@preview/tidy:0.4.3"
 #show: manual.with(title: "Shapes")
 
@@ -84,7 +95,7 @@ inside this repository. A local package works like this in `manual.typ`.
 #reference(tidy.parse-module(read("lib.typ")), show-outline: false)
 ````
 
-Run `typdoc watch` from the package root. Both commands look for
+Run `tapa watch` from the package root. Both commands look for
 `manual.typ` first, then a file named after `package.name` in `typst.toml`,
 such as `pergamon.typ`. You can also pass a source path directly.
 The working directory is the project root. Example imports are relative
@@ -96,20 +107,20 @@ Typst. The same show rule creates the website when compiling a bundle.
 From the package root, run
 
 ```sh
-typdoc build                    # web/dev/
-typdoc build --release          # read package.version from typst.toml
-typdoc build --release 0.8.0    # specify the version explicitly
+tapa build                    # web/dev/
+tapa build --release          # read package.version from typst.toml
+tapa build --release 0.8.0    # specify the version explicitly
 ```
 
 Choose one of the two release forms. Build from the checkout you want to
-document. Typdoc never checks out tags, commits files, or uploads the site.
+document. Tapa never checks out tags, commits files, or uploads the site.
 An explicit version must match the nearest package manifest between the
 manual and the working directory. Without a manifest, supply a version.
 For a different entry, put its path before `--release`.
 
 ```sh
-typdoc build examples/pergamon/pergamon.typ --release
-typdoc build examples/pergamon/pergamon.typ
+tapa build examples/pergamon/pergamon.typ --release
+tapa build examples/pergamon/pergamon.typ
 ```
 
 Each build replaces one edition and refreshes the shared assets and
@@ -120,15 +131,15 @@ Release builds pass the release number as both `sys.inputs.edition` and
 `sys.inputs.version` for the site and PDF. Development uses edition `dev`.
 
 Use a dedicated directory. Commit the whole `web/` tree, including
-`.typdoc` markers, `.nojekyll` and `_typdoc/`, and deploy it to a static
-HTTP host with JavaScript and WebAssembly MIME types. Typdoc refuses to
+`.tapa` markers, `.nojekyll` and `_tapa/`, and deploy it to a static
+HTTP host with JavaScript and WebAssembly MIME types. Tapa refuses to
 replace an unmarked nonempty directory. A failed build leaves the old
 site in place. If two output paths refer to the same file on your filesystem
 (for example, `tile` and `Tile` on a case-insensitive volume), the build
 stops and reports the collision. Use `--out PATH` consistently to choose
 another directory.
 
-The version menu reads `_typdoc/versions.json`. Adding a release updates
+The version menu reads `_tapa/versions.json`. Adding a release updates
 the menu on existing pages without recompiling the old manuals. The menu
 tries to keep your current section or symbol and falls back to the API
 overview or guide if the target is missing. All editions share the theme
@@ -138,7 +149,7 @@ bibliographies in version control with their corresponding editions.
 
 ## Editing with live reload
 
-Run `typdoc watch` to preview both outputs. The default preview is at
+Run `tapa watch` to preview both outputs. The default preview is at
 http://127.0.0.1:8798/. Set `--port 9000` to change it. Watch builds
 development in a temporary directory, including at the preview root.
 It reads existing releases in `web/` (or `--out PATH`) without changing
@@ -156,8 +167,8 @@ and basic terminals retain a plain-text log of every build.
 The preview URL appears once the first successful build is ready, including
 after recovery from a startup error. Subsequent edits show the changed path.
 Each successful build ends with elapsed time and output counts.
-Use `typdoc watch --verbose` (or `-v`) to see packaging and compression
-details and all Typst warnings. By default typdoc hides the experimental
+Use `tapa watch --verbose` (or `-v`) to see packaging and compression
+details and all Typst warnings. By default Tapa hides the experimental
 bundle notice and the warning about ignored vertical spacing in HTML.
 Set `NO_COLOR=1` to disable terminal colors.
 
@@ -179,7 +190,7 @@ label prefixes for modules exporting the same names. No chapter declaration
 or outline file is required.
 
 To give the reference its own tab and keep its introduction and groups
-together, wrap the chapter in `api` from the typdoc package.
+together, wrap the chapter in `api` from the Tapa package.
 
 ```typ
 #api[
@@ -190,7 +201,7 @@ together, wrap the chapter in `api` from the typdoc package.
 ```
 
 The website moves that chapter to `api/index.html`. The PDF keeps it in
-place. Without an explicit chapter, typdoc builds a symbol index from
+place. Without an explicit chapter, Tapa builds a symbol index from
 the references and leaves their links in the guide.
 
 ## Links and appearance
@@ -216,12 +227,12 @@ the content in both outputs. A rule for strong text placed after the manual
 rule applies to the following guide content and the PDF. The separate API
 web pages and introduction are outside that rule’s scope.
 
-Use CSS for web typography, including `.heading`. Typdoc generates the HTML
+Use CSS for web typography, including `.heading`. Tapa generates the HTML
 heading elements and their anchors. A rule such as
 `#show heading: it => it.body` after the manual rule removes the heading
 element from the guide, along with its anchor and navigation entry.
 
-Pass `css: read("custom.css")` to `manual.with`. Typdoc copies the stylesheet
+Pass `css: read("custom.css")` to `manual.with`. Tapa copies the stylesheet
 into each edition and loads it after the defaults on every page.
 
 ```css
@@ -381,7 +392,7 @@ API defaults and illustration fallbacks. It also checks custom print styling
 and computed CSS in the guide, API pages and both editor layouts.
 The [regression suite](tests/styles.cjs) covers numbered API links,
 Unicode routes, edition changes, navigation and editor contrast.
-Set `TYPDOC` to test another binary
+Set `TAPA` to test another binary
 or `CHROMIUM_PATH` to use an existing Chromium executable.
 
 For live editing tests, serve this manual with `cargo run --locked -- watch`.

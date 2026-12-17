@@ -1,10 +1,10 @@
 [package]
-name = "typdoc"
+name = "tapa"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Build and optimize Typst documentation bundles"
-repository = "https://github.com/alexanderkoller/typdoc"
+repository = "https://github.com/alexanderkoller/tapa"
 
 [dependencies]
 anyhow = "1"

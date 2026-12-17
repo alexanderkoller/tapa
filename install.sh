@@ -10,13 +10,13 @@ if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
-# Match the system data directory used by Typdoc's embedded Typst compiler.
+# Match the system data directory used by Tapa's embedded Typst compiler.
 case $(uname -s) in
     Darwin) data="$HOME/Library/Application Support" ;;
     Linux) data=${XDG_DATA_HOME:-"$HOME/.local/share"} ;;
     *) echo "This installer supports macOS and Linux." >&2; exit 1 ;;
 esac
-link="$data/typst/packages/local/typdoc/$version"
+link="$data/typst/packages/local/tapa/$version"
 if [[ -e $link && ! -L $link ]]; then
     echo "Refusing to overwrite an existing file or directory at $link" >&2
     exit 1
@@ -24,7 +24,7 @@ fi
 
 root=${CARGO_INSTALL_ROOT:-${CARGO_HOME:-"$HOME/.cargo"}}
 cargo install --path . --locked --root "$root"
-cli="$root/bin/typdoc"
+cli="$root/bin/tapa"
 mkdir -p "$(dirname "$link")"
 if [[ ! -L $link || $(readlink "$link") != "$repo/package" ]]; then
     ln -sfn "$repo/package" "$link"
@@ -36,19 +36,19 @@ trap 'rm -rf "$tmp"' EXIT
 (
     cd "$tmp"
     cat > manual.typ <<TYP
-#import "@local/typdoc:$version": manual
-#show: manual.with(title: "Typdoc installation check")
+#import "@local/tapa:$version": manual
+#show: manual.with(title: "Tapa installation check")
 = Local package
 TYP
     "$cli" build --no-playground
-    grep -q '<title>Typdoc installation check</title>' web/index.html
+    grep -q '<title>Tapa installation check</title>' web/index.html
     test -s web/manual.pdf
-    cmp "$repo/package/style.css" web/_typdoc/style.css
+    cmp "$repo/package/style.css" web/_tapa/style.css
 )
 
 echo "Installed and verified $cli"
 echo "Linked $link -> $repo/package"
-echo "Import with: #import \"@local/typdoc:$version\": manual"
-if [[ $(command -v typdoc || true) != "$cli" ]]; then
+echo "Import with: #import \"@local/tapa:$version\": manual"
+if [[ $(command -v tapa || true) != "$cli" ]]; then
     echo "To use this installation, put $root/bin first on PATH."
 fi

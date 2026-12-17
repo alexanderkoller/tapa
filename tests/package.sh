@@ -7,9 +7,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 cargo package --locked --allow-dirty --no-verify --target-dir "$tmp"
-tar -xzf "$tmp"/package/typdoc-*.crate -C "$tmp"
-crate=("$tmp"/typdoc-*)
-expected="typdoc ${crate[0]##*/typdoc-}"
+tar -xzf "$tmp"/package/tapa-*.crate -C "$tmp"
+crate=("$tmp"/tapa-*)
+expected="tapa ${crate[0]##*/tapa-}"
 actual=$(cargo run --locked --manifest-path "${crate[0]}/Cargo.toml" --target-dir "$PWD/target/package-check" -- --version)
 if [[ $actual != "$expected" ]]; then
     echo "Expected '$expected' from the packaged CLI, got '$actual'" >&2

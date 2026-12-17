@@ -11,8 +11,8 @@ use std::{
 };
 use tempfile::TempDir;
 
-const EDITION: &str = "typdoc edition v1\n";
-const ARCHIVE: &str = "typdoc editions v1\n";
+const EDITION: &str = "tapa edition v1\n";
+const ARCHIVE: &str = "tapa editions v1\n";
 
 pub struct Publication {
     output: PathBuf,
@@ -90,8 +90,8 @@ impl Publication {
                 && !dir.join(".git").exists()
                 && (!dir.exists()
                     || fs::read_dir(dir)?.next().is_none()
-                    || fs::read_to_string(dir.join(".typdoc")).is_ok_and(|s| s == ARCHIVE)),
-            "{} must be empty or a matching typdoc build directory. Choose a dedicated directory with --out",
+                    || fs::read_to_string(dir.join(".tapa")).is_ok_and(|s| s == ARCHIVE)),
+            "{} must be empty or a matching tapa build directory. Choose a dedicated directory with --out",
             dir.display()
         );
         let parent = dir
@@ -105,7 +105,7 @@ impl Publication {
     pub fn commit(&self, stage: TempDir) -> Result<()> {
         let root = stage.path();
         self.assemble(root, &self.edition)?;
-        fs::write(root.join(".typdoc"), ARCHIVE)?;
+        fs::write(root.join(".tapa"), ARCHIVE)?;
         if !self.output.exists() {
             return Ok(fs::rename(root, &self.output)?);
         }
@@ -120,8 +120,8 @@ impl Publication {
     }
 
     fn retain_editions(&self, root: &Path, name: &str) -> Result<()> {
-        if self.archive.join(".typdoc").is_file()
-            && fs::read_to_string(self.archive.join(".typdoc"))? == ARCHIVE
+        if self.archive.join(".tapa").is_file()
+            && fs::read_to_string(self.archive.join(".tapa"))? == ARCHIVE
         {
             for item in fs::read_dir(&self.archive)? {
                 let item = item?;
@@ -132,7 +132,7 @@ impl Publication {
                 ensure!(
                     item.file_type()?.is_dir()
                         && item.path().join("index.html").is_file()
-                        && fs::read_to_string(item.path().join(".typdoc"))? == EDITION,
+                        && fs::read_to_string(item.path().join(".tapa"))? == EDITION,
                     "invalid edition {}",
                     item.path().display()
                 );
@@ -144,20 +144,20 @@ impl Publication {
     }
 
     fn assemble(&self, root: &Path, name: &str) -> Result<()> {
-        let shared = root.join("_typdoc");
+        let shared = root.join("_tapa");
         let edition = root.join(name);
         ensure!(
             edition.join("index.html").is_file(),
             "site must generate index.html"
         );
-        fs::write(edition.join(".typdoc"), EDITION)?;
-        let theme = edition.join("_typdoc");
+        fs::write(edition.join(".tapa"), EDITION)?;
+        let theme = edition.join("_tapa");
         if theme.is_dir() {
             fs::rename(theme, &shared)?;
         } else {
             // A plain bundle can provide its own HTML, CSS and JavaScript.
             fs::create_dir(&shared)?;
-            let previous = self.archive.join("_typdoc");
+            let previous = self.archive.join("_tapa");
             if previous.join("site.js").is_file() && previous.join("versions.json").is_file() {
                 for file in ["site.js", "style.css"] {
                     fs::copy(previous.join(file), shared.join(file))?;
@@ -173,7 +173,7 @@ impl Publication {
         for entry in fs::read_dir(root)? {
             let entry = entry?;
             let key = entry.file_name().to_string_lossy().into_owned();
-            if key == "_typdoc" {
+            if key == "_tapa" {
                 continue;
             }
             if key != "dev" {
@@ -199,7 +199,7 @@ impl Publication {
         }
         if playground {
             let reuse = self.output != self.archive && self.output.is_dir();
-            let previous = self.output.join("_typdoc");
+            let previous = self.output.join("_tapa");
             crate::examples::install_runtime(&shared, reuse.then_some(previous.as_path()))?;
         }
         releases.sort_by(|a, b| b.cmp(a));
@@ -230,7 +230,7 @@ impl Publication {
 }
 
 // Rewrite only real URL attributes. A listing may itself be teaching readers
-// to write <link href="../_typdoc/...">. Keep all other HTML bytes intact.
+// to write <link href="../_tapa/...">. Keep all other HTML bytes intact.
 fn root_html(html: &str) -> Result<String> {
     let mut reader = Reader::from_str(html);
     reader.config_mut().check_end_names = false;
@@ -249,7 +249,7 @@ fn root_html(html: &str) -> Result<String> {
                 continue;
             }
             let url = std::str::from_utf8(&attr.value)?;
-            if url.starts_with("../") && url.trim_start_matches("../").starts_with("_typdoc/") {
+            if url.starts_with("../") && url.trim_start_matches("../").starts_with("_tapa/") {
                 // The slice reader borrows the raw attribute directly from html.
                 ensure!(
                     html.as_bytes().as_ptr_range().contains(&url.as_ptr()),
@@ -270,7 +270,7 @@ fn root_html(html: &str) -> Result<String> {
 fn copy_tree(from: &Path, to: &Path, home: bool) -> Result<()> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
-        if home && entry.file_name() == ".typdoc" {
+        if home && entry.file_name() == ".tapa" {
             continue;
         }
         let source = entry.path();
@@ -309,12 +309,12 @@ mod tests {
         let home = tempfile::tempdir()?;
         let file = "api/paint/index.html";
         fs::create_dir_all(source.path().join("api/paint"))?;
-        let markup = r#"<link href="../../../_typdoc/style.css"><script src="../../../_typdoc/site.js"></script><a href="../../manual.pdf">PDF</a><code>&lt;link href="../../../_typdoc/style.css"></code>"#;
+        let markup = r#"<link href="../../../_tapa/style.css"><script src="../../../_tapa/site.js"></script><a href="../../manual.pdf">PDF</a><code>&lt;link href="../../../_tapa/style.css"></code>"#;
         fs::write(source.path().join(file), markup)?;
         copy_tree(source.path(), home.path(), true)?;
         assert_eq!(
             fs::read_to_string(home.path().join(file))?,
-            r#"<link href="../../_typdoc/style.css"><script src="../../_typdoc/site.js"></script><a href="../../manual.pdf">PDF</a><code>&lt;link href="../../../_typdoc/style.css"></code>"#
+            r#"<link href="../../_tapa/style.css"><script src="../../_tapa/site.js"></script><a href="../../manual.pdf">PDF</a><code>&lt;link href="../../../_tapa/style.css"></code>"#
         );
         assert_eq!(fs::read_to_string(source.path().join(file))?, markup);
         Ok(())
