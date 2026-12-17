@@ -4,6 +4,12 @@
   /* Keep the first visible face if the preloaded font arrives late. */
   font-display: optional;
 }
+@font-face {
+  font-family: Libertinus;
+  src: url(fonts/LibertinusSerif-Bold.otf);
+  font-weight: 700;
+  font-display: swap;
+}
 :root {
   --code-font: ui-monospace, Menlo, monospace;
   --code-size: 0.875rem;

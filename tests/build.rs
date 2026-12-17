@@ -234,6 +234,7 @@ fn discovers_package_manual_and_resolves_duplicate_anchors() {
         "style.css",
         "site.js",
         "fonts/LibertinusSerif-Regular.otf",
+        "fonts/LibertinusSerif-Bold.otf",
         "fonts/OFL.txt",
     ] {
         let path = Path::new("package").join(file);
@@ -278,4 +279,11 @@ fn discovers_package_manual_and_resolves_duplicate_anchors() {
         assert_eq!(html.matches(&format!("id=\"{id}\"")).count(), 1);
     }
     assert!(root.join("web/dev/manual.pdf").is_file());
+    for face in ["Regular", "Bold"] {
+        let font = format!("fonts/LibertinusSerif-{face}.otf");
+        assert_eq!(
+            fs::read(root.join("web/_tapa").join(&font)).unwrap(),
+            fs::read(root.join("package").join(&font)).unwrap()
+        );
+    }
 }

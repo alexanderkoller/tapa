@@ -469,7 +469,7 @@
   let shared = "_tapa/"
   if css != none { asset("custom.css", if type(css) == str { bytes(css) } else { css }) }
   let page = _page.with(navbar: navbar, custom: css != none)
-  for file in ("LibertinusSerif-Regular.otf", "OFL.txt") {
+  for file in ("LibertinusSerif-Regular.otf", "LibertinusSerif-Bold.otf", "OFL.txt") {
     asset(shared + "fonts/" + file, read("fonts/" + file, encoding: none))
   }
   asset(shared + "style.css", read("style.css", encoding: none))
