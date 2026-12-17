@@ -39,6 +39,19 @@ directory. Other package versions are left alone.
 
 For a CLI-only install, use `cargo install --path . --locked`.
 
+## CLI version
+
+Run `typdoc --version` (or `typdoc -V`) to identify the installed binary.
+Builds from a checkout include the UTC build time and abbreviated Git
+commit, even with `cargo build --release` or `./install.sh`. A `-dirty`
+suffix indicates uncommitted changes to the CLI build inputs. If Git
+metadata is unavailable, the build uses `GITHUB_SHA` or reports `unknown`.
+Set `SOURCE_DATE_EPOCH` to supply a reproducible build timestamp.
+
+The crate packaged for crates.io prints only the name and version.
+Run `./tests/package.sh` to build the Cargo archive and check that output
+locally without publishing.
+
 ## One manual, two outputs
 
 From the repository root, try the [Pergamon manual](examples/pergamon/pergamon.typ).

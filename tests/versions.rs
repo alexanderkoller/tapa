@@ -142,3 +142,47 @@ fn shared_theme_and_edition_specific_examples() {
         fs::read_to_string(out.join("1.2.0/api/tile/index.html")).unwrap()
     );
 }
+
+#[test]
+fn cli_version_is_embedded_and_independent_of_the_current_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let version = format!("typdoc {}", env!("CARGO_PKG_VERSION"));
+    let run = |arg: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_typdoc"))
+            .current_dir(dir.path())
+            .env("GITHUB_SHA", "0000000000000000000000000000000000000000")
+            .env("SOURCE_DATE_EPOCH", "0")
+            .arg(arg)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert!(output.stderr.is_empty());
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let output = run("--version");
+    assert_eq!(output, run("-V"));
+    assert_eq!(output, format!("typdoc {}\n", env!("TYPDOC_VERSION")));
+    if Path::new("Cargo.toml.orig").is_file() {
+        assert_eq!(output, format!("{version}\n"));
+    } else {
+        let details = output.strip_prefix(&format!("{version} (built ")).unwrap();
+        let (timestamp, revision) = details
+            .trim_end()
+            .strip_suffix(')')
+            .unwrap()
+            .split_once(", git ")
+            .unwrap();
+        assert_eq!(timestamp.len(), 20);
+        assert!(timestamp.ends_with('Z'));
+        let hash = revision.trim_end_matches("-dirty");
+        if let Ok(head) = Command::new("git").args(["rev-parse", "HEAD"]).output()
+            && Path::new(".git").exists()
+            && head.status.success()
+        {
+            assert!(
+                hash.len() >= 12 && head.stdout.starts_with(hash.as_bytes()),
+                "{output}"
+            );
+        }
+    }
+}

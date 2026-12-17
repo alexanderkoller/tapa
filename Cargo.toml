@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Build and optimize Typst documentation bundles"
+repository = "https://github.com/alexanderkoller/typdoc"
 
 [dependencies]
 anyhow = "1"
@@ -27,6 +28,10 @@ unicode-width = "0.2"
 serde_json = "1"
 tempfile = "3"
 clap = {version="4", features=["derive"]}
+
+[build-dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+
 [profile.dev]
 debug = 0
 

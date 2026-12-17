@@ -19,6 +19,7 @@ use versions::Publication;
 #[derive(Parser)]
 #[command(
     about = "Build a website and PDF from one Typst manual",
+    version = env!("TYPDOC_VERSION"),
     disable_help_subcommand = true
 )]
 enum Command {
