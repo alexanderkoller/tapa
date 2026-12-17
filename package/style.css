@@ -102,7 +102,7 @@ body {
   --alignment: left;
 }
 main [id] {
-  scroll-margin-top: 94px;
+  scroll-margin-top: calc(var(--header-height) + 27px);
 }
 a {
   color: var(--teal);
@@ -166,9 +166,9 @@ button {
 nav,
 aside {
   position: sticky;
-  top: 67px;
+  top: var(--header-height);
   align-self: start;
-  height: calc(100vh - 67px);
+  height: calc(100vh - var(--header-height));
   overflow: auto;
   font-size: 14px;
   line-height: 1.38;
@@ -538,7 +538,7 @@ header a[aria-current="page"]:not(.version a) {
 }
 .param-heading :is(h2, h3) {
   font-size: 18px;
-  scroll-margin-top: 106px;
+  scroll-margin-top: calc(var(--header-height) + 39px);
   letter-spacing: 0;
 }
 .param-default code {
@@ -652,7 +652,7 @@ main :is(p, li) code {
   }
   aside small { display: none; }
   aside a { flex: none; }
-  main [id], .param-heading :is(h2,h3) { scroll-margin-top: 118px; }
+  main [id], .param-heading :is(h2,h3) { scroll-margin-top: calc(var(--header-height) + 51px); }
   #menu {
     display: block;
     font-size: 20px;
@@ -796,7 +796,7 @@ main :is(p, li) code {
     display: none;
   }
   nav {
-    height: calc(100dvh - 67px);
+    height: calc(100dvh - var(--header-height));
   }
   nav input {
     font-size: 16px;
@@ -996,9 +996,9 @@ main .listing pre > code,
   display: none;
 }
 .playground .cm-line.example-line {
-  background: #e6f4ee;
+  background: rgb(from var(--teal) r g b / 7%);
   box-shadow: inset 3px 0 var(--teal);
 }
 .playground .cm-line.example-line.cm-activeLine {
-  background: #d3ebe3;
+  background: rgb(from var(--teal) r g b / 14%);
 }

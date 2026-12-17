@@ -163,7 +163,21 @@ impl Project {
         for (path, bytes) in files {
             let file = out.join(path.get_without_slash());
             fs::create_dir_all(file.parent().unwrap())?;
-            fs::write(&file, bytes.as_slice())?;
+            // Let the staging filesystem decide which names alias one another.
+            // Never truncate an earlier bundle entry, even on a case-folding volume.
+            let mut output = match fs::File::create_new(&file) {
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let existing = file.canonicalize()?;
+                    let root = out.canonicalize()?;
+                    anyhow::bail!(
+                        "output path collision: {} and {} resolve to the same file on this filesystem",
+                        path.get_without_slash(),
+                        existing.strip_prefix(root).unwrap_or(&existing).display()
+                    );
+                }
+                result => result.with_context(|| format!("creating {}", file.display()))?,
+            };
+            output.write_all(bytes.as_slice())?;
             if file.extension().is_some_and(|e| e == "html") {
                 pages += 1;
             }

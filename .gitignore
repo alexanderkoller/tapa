@@ -4,3 +4,5 @@
 **/out/
 .DS_Store
 /dist-minimal/
+/tests/KNOWN-BUGS.md
+/tests/PLAN.md

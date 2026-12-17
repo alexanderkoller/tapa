@@ -45,7 +45,13 @@ pub fn listen(server: &Server, root: &Path, live: Option<Live>) -> Result<()> {
             let _ = req.respond(Response::empty(503));
             continue;
         };
-        let mut file = root.join(path);
+        // The URL contains escaped UTF-8. Decode once, before the existing
+        // canonical root check, and leave literal plus signs alone.
+        let Ok(decoded) = percent_encoding::percent_decode_str(path).decode_utf8() else {
+            let _ = req.respond(Response::empty(400));
+            continue;
+        };
+        let mut file = root.join(decoded.as_ref());
         if file.is_dir() {
             file.push("index.html");
         }

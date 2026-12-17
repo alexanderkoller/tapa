@@ -185,4 +185,55 @@ mod tests {
         assert!(transform(&html.replacen("<path/>", "<rect/>", 1), false).is_err());
         Ok(())
     }
+
+    #[test]
+    fn preserves_frame_geometry_order_and_non_typst_content() -> Result<()> {
+        let start = r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:h5="http://www.w3.org/1999/xhtml" width="240pt" viewBox="0 0 240 30">"#;
+        let glyph = r#"<symbol id="gAf1"><path d="M1 2"/></symbol>"#;
+        let first = r##"<use href="#gAf1" x="5"/>"##;
+        let last = r##"<use href="#gAf1" x="42"/>"##;
+        let before = r#"<body>β &amp; γ<svg><symbol id="gAf1"/></svg>"#;
+        let html =
+            format!("{before}{start}{glyph}{first}</svg>中{start}{last}{glyph}</svg></body>");
+        let (page, figs) = transform(&html, false)?;
+        assert_eq!(figs.bodies, [first, last]);
+        assert_eq!(figs.symbols["gAf1"], glyph);
+        let tag = start.strip_suffix('>').unwrap();
+        assert_eq!(
+            page,
+            format!(
+                r#"{before}{tag} data-illustration="0"></svg>中{tag} data-illustration="1"></svg></body>"#
+            )
+        );
+        let (inline, _) = transform(&html, true)?;
+        assert!(inline.starts_with(&format!(
+            "{before}{start}{first}</svg>中{start}{last}</svg>"
+        )));
+        assert_eq!(inline.matches(glyph).count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn archives_are_reproducible_and_never_overwrite_assets() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let html = r#"<body><svg xmlns:h5="http://www.w3.org/1999/xhtml"><rect/></svg></body>"#;
+        for name in ["a", "b"] {
+            fs::write(root.join(format!("{name}.html")), html)?;
+        }
+        optimize(root, false, &BTreeMap::new(), false)?;
+        let archive = root.join("a.figures.json.gz");
+        assert_eq!(
+            fs::read(&archive)?,
+            fs::read(root.join("b.figures.json.gz"))?
+        );
+        fs::write(&archive, "author asset")?;
+        fs::write(root.join("a.html"), html)?;
+        fs::remove_file(root.join("b.html"))?;
+        let error = optimize(root, false, &BTreeMap::new(), false).unwrap_err();
+        assert!(error.to_string().contains("overwrite an asset"));
+        assert_eq!(fs::read_to_string(archive)?, "author asset");
+        assert_eq!(fs::read_to_string(root.join("a.html"))?, html);
+        Ok(())
+    }
 }

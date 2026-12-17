@@ -18,10 +18,30 @@ Run `cargo run --locked -- watch` from this checkout to read
 site and PDF in `dist/typdoc/dev/`, run
 `cargo run --locked -- build manual.typ --out dist/typdoc`.
 
+## Local installation
+
+With Rust and Cargo installed, run this from the checkout on macOS or Linux.
+
+```sh
+./install.sh
+```
+
+The installer builds the CLI with Cargo, links the [Typst package](package/)
+into your user package directory and verifies the installation by building
+a small website and PDF. It prints the import for the version in
+`package/typst.toml`, currently `#import "@local/typdoc:0.1.0": manual`.
+
+Keep the checkout in place. Changes under `package/` are available on the
+next build. Rerun the installer after changing Rust code, embedded files
+under `runtime/`, the package version or the location of the checkout.
+It updates an existing symlink and refuses to replace a regular file or
+directory. Other package versions are left alone.
+
+For a CLI-only install, use `cargo install --path . --locked`.
+
 ## One manual, two outputs
 
-Install the CLI with `cargo install --path . --locked`. From the typdoc
-repository root, try the [Pergamon manual](examples/pergamon/pergamon.typ).
+From the repository root, try the [Pergamon manual](examples/pergamon/pergamon.typ).
 
 ```sh
 typdoc watch examples/pergamon/pergamon.typ
@@ -90,7 +110,10 @@ Use a dedicated directory. Commit the whole `web/` tree, including
 `.typdoc` markers, `.nojekyll` and `_typdoc/`, and deploy it to a static
 HTTP host with JavaScript and WebAssembly MIME types. Typdoc refuses to
 replace an unmarked nonempty directory. A failed build leaves the old
-site in place. Use `--out PATH` consistently to choose another directory.
+site in place. If two output paths refer to the same file on your filesystem
+(for example, `tile` and `Tile` on a case-insensitive volume), the build
+stops and reports the collision. Use `--out PATH` consistently to choose
+another directory.
 
 The version menu reads `_typdoc/versions.json`. Adding a release updates
 the menu on existing pages without recompiling the old manuals. The menu
@@ -163,6 +186,27 @@ Use a Typst label such as `<sec:citation-styles>` to keep
 `/#citation-styles` stable when you rename a heading. Unlabelled headings
 use their text, with numeric suffixes for duplicates. Tidy parameters use
 their names, for example `/api/cite/#form`.
+
+For a show rule that should also reach the introduction, API overview and
+symbol descriptions, put it **before** the manual rule. See the
+[styled manual](tests/fixtures/styled.typ) and its [stylesheet](tests/fixtures/studio.css).
+
+```typ
+#set page(margin: 25mm)
+#show heading: set text(fill: navy)
+#show strong: it => [«#it.body»]
+#show: manual.with(title: "Shapes", css: read("custom.css"))
+```
+
+The margin and heading color affect print. The rule for strong text changes
+the content in both outputs. A rule for strong text placed after the manual
+rule applies to the following guide content and the PDF. The separate API
+web pages and introduction are outside that rule’s scope.
+
+Use CSS for web typography, including `.heading`. Typdoc generates the HTML
+heading elements and their anchors. A rule such as
+`#show heading: it => it.body` after the manual rule removes the heading
+element from the guide, along with its anchor and navigation entry.
 
 Pass `css: read("custom.css")` to `manual.with`. Typdoc copies the stylesheet
 into each edition and loads it after the defaults on every page.
@@ -297,13 +341,39 @@ cargo clippy --locked --all-targets -- -D warnings
 tt --root . run
 ```
 
-The Rust tests exercise watch recovery, build three fixtures, check links and example indices, inspect
-the PDF and figure archive, and cover nested SVGs and conflicting glyphs.
-Tytanic checks paged rendering and excerpt handling.
+Run `./tests/install.sh` to check a fresh local install, replacement of a
+stale symlink and protection of a copied package. It uses a temporary home
+and Cargo install directory.
 
-For the optional browser tests, serve this manual with `cargo run --locked -- watch`.
-With Playwright and its Chromium browser installed, run `node tests/playground.cjs`
-in another terminal. Pass the site URL as an argument for a different port.
+The Rust tests follow listings and editable inputs through Typst compilation,
+SVG optimization and publication. They also check failed builds, watch recovery
+and version selection. Tytanic checks the package helpers and compares a
+[printed page](tests/print/ref/1.png) against a reviewed reference. Inspect
+`tests/print/out/1.png` and the diff before using `tt --root . update print`
+to accept an intentional layout change.
+
+For the rendering suite, install Poppler (`pdftotext` and `pdftoppm`), Node.js
+and Playwright with Chromium. From the repository root, run
+
+```sh
+cargo build --locked
+node tests/render.cjs
+node --test tests/styles.cjs
+```
+
+This builds both inline and compressed editions in a temporary directory.
+It verifies text and swatch placement in the generated PDF, compares browser
+screenshots at desktop and phone widths, and checks navigation, search,
+API defaults and illustration fallbacks. It also checks custom print styling
+and computed CSS in the guide, API pages and both editor layouts.
+The [regression suite](tests/styles.cjs) covers numbered API links,
+Unicode routes, edition changes, navigation and editor contrast.
+Set `TYPDOC` to test another binary
+or `CHROMIUM_PATH` to use an existing Chromium executable.
+
+For live editing tests, serve this manual with `cargo run --locked -- watch`.
+Run `node tests/playground.cjs` in another terminal. Pass the site URL as an
+argument for a different port.
 The test checks the original SVG and its dimensions before and after opening
 each example at desktop and phone widths. It also checks live compilation,
 undo, reset, reopening edits and isolation of input files between examples.

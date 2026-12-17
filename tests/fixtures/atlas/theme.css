@@ -1,0 +1,23 @@
+:root {
+  --header-height: 108px;
+  --code-font: monospace;
+  --code-size: 17px;
+  --code-leading: 1.65;
+  --code-background: #142033;
+  --code-color: #edf3fa;
+}
+body { --measure: 620px; --gutter: 64px; }
+.site-header { background: var(--accent); }
+.content { --size: 21px; --leading: 1.8; }
+.content .heading { color: var(--accent); font-family: Georgia, serif; }
+.term { background: #ffe989; color: #242811; }
+.unit { text-decoration: underline double; }
+.signature { font-size: 18px; }
+.syntax-number { color: #ffce75; }
+.syntax-function { color: #85d9ff; }
+.syntax-keyword { color: #ff9aaf; }
+.syntax-variable { color: #d7bcff; }
+.syntax-symbol { color: #ffd2be; }
+@media (max-width: 600px) {
+  .content { --size: 18px; }
+}

@@ -361,3 +361,59 @@ impl Editor {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn incomplete_bundle_does_not_leave_live_files_linked() -> Result<()> {
+        let previous = tempfile::tempdir()?;
+        let next = tempfile::tempdir()?;
+        fs::create_dir(previous.path().join("assets"))?;
+        let files = [PathBuf::from("assets/logo.png"), "sources.json.gz".into()];
+        let original = previous.path().join(&files[0]);
+        fs::write(&original, b"old")?;
+        assert!(!reuse_files(previous.path(), next.path(), &files)?);
+        let staged = next.path().join(&files[0]);
+        assert!(!staged.exists());
+        fs::write(staged, b"new")?;
+        assert_eq!(fs::read(original)?, b"old");
+        Ok(())
+    }
+
+    #[test]
+    fn reordering_examples_reuses_renders_but_reassigns_slots() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let out = root.path();
+        let mut world = Compiler::new(out, &[], false)?;
+        let mut cache = Cache::default();
+        let example = |color: &str| {
+            json!({
+                "main": r#"#square(fill: rgb(read("color.txt")))"#,
+                "files": {"color.txt":color},
+                "preview":color,
+            })
+        };
+        let red = example("#cc2244");
+        let blue = example("#2244cc");
+        let manifest = out.join("examples.json");
+        fs::write(&manifest, serde_json::to_vec(&[&red, &blue])?)?;
+        let first = cache.verify(&mut world, out, out, None)?;
+        assert_ne!(first.html[&0], first.html[&1]);
+        let old = cache.renders.clone();
+
+        world.reset();
+        fs::write(&manifest, serde_json::to_vec(&[&blue, &red, &blue])?)?;
+        let second = cache.verify(&mut world, out, out, None)?;
+        assert_eq!(second.html[&0], first.html[&1]);
+        assert_eq!(second.html[&1], first.html[&0]);
+        assert_eq!(second.html[&2], first.html[&1]);
+        assert_eq!(second.pdf, first.pdf);
+        assert_eq!(cache.renders.len(), 2);
+        for (key, render) in old {
+            assert!(Arc::ptr_eq(&render, &cache.renders[&key]));
+        }
+        Ok(())
+    }
+}

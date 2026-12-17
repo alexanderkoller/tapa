@@ -1,0 +1,12 @@
+.site-header .brand { color: #226855; }
+.layout.guide .content { font-size: 1.1rem; }
+.layout.api.symbol .parameter { border-color: #226855; }
+.layout.api.overview .heading { color: #1144ad; }
+:root {
+  --code-font: monospace;
+  --code-size: 16px;
+  --code-leading: 1.75;
+  --code-color: #204060;
+  --code-background: #fff3cc;
+}
+.syntax-number { color: #884422; }

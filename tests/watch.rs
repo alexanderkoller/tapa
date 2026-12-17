@@ -212,3 +212,46 @@ asset("examples.json", bytes(json.encode((
     wait(&addr, 5, false);
     assert_eq!(stages(), (1, 3, 3));
 }
+
+#[test]
+fn serves_the_generated_unicode_symbol_url() {
+    let tmp = tempfile::tempdir().unwrap();
+    let log = tmp.path().join("watch.log");
+    let stdout = fs::File::create(&log).unwrap();
+    let _proc = Watch(
+        Command::new(env!("CARGO_BIN_EXE_typdoc"))
+            .args([
+                "watch",
+                "tests/fixtures/links.typ",
+                "--no-playground",
+                "--port",
+                "0",
+                "--out",
+            ])
+            .arg(tmp.path().join("web"))
+            .stderr(stdout.try_clone().unwrap())
+            .stdout(stdout)
+            .spawn()
+            .unwrap(),
+    );
+    let start = Instant::now();
+    let addr = loop {
+        let text = fs::read_to_string(&log).unwrap();
+        if let Some(url) = text.lines().find_map(|s| s.strip_prefix("Preview http://")) {
+            break url.trim_end_matches('/').to_owned();
+        }
+        assert!(start.elapsed() < Duration::from_secs(20), "{text}");
+        std::thread::sleep(Duration::from_millis(60));
+    };
+    let guide = get(&addr, "");
+    let url = guide
+        .split("href=\"")
+        .find(|s| s.starts_with("api/caf"))
+        .unwrap();
+    let path = url.split('#').next().unwrap();
+    assert_eq!(path, "api/caf%C3%A9/index.html");
+    for url in [format!("{path}?edition=dev"), "api/caf%C3%A9/".into()] {
+        let html = get(&addr, &url);
+        assert!(html.contains("Make coffee.") && html.contains("id=\"café\""));
+    }
+}

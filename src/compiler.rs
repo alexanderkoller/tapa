@@ -180,3 +180,88 @@ impl World for Compiler {
         self.time.today(offset)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use typst_layout::PagedDocument;
+
+    #[test]
+    fn package_reports_invalid_example_inputs() -> Result<()> {
+        let mut world = Compiler::new(Path::new(env!("CARGO_MANIFEST_DIR")), &[], false)?;
+        let entry = "invalid.typ";
+        let file = id(entry)?;
+        for (call, message) in [
+            (r#"split-example("// end")"#, "Unexpected // end"),
+            (r#"split-example("// begin\nx")"#, "Missing // end"),
+            (r#"split-example("// begin\n// begin")"#, "Nested // begin"),
+            (
+                r#"split-example("// begin\n// end")"#,
+                "Empty example region",
+            ),
+            (
+                r#"split-example("// begin\n   \n// end")"#,
+                "Blank example region",
+            ),
+            (
+                r#"expand-example("x // example", "x")"#,
+                "Expected exactly one standalone",
+            ),
+            (
+                r#"expand-example("// example\n// example", "x")"#,
+                "Expected exactly one standalone",
+            ),
+            (
+                r#"example("x", files: ("main.typ": "x"))"#,
+                "main.typ is reserved",
+            ),
+            (
+                r#"define-example("typ")"#,
+                "distinct from its highlighting language",
+            ),
+        ] {
+            world.reset();
+            let text = format!("#import \"/package/lib.typ\": *\n#{call}");
+            world.overlay.insert(file, Source::new(file, text));
+            let error = world.compile::<PagedDocument>(entry).expect_err(call);
+            assert!(error.to_string().contains(message), "{call}: {error}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn standalone_bundle_exposes_preview_keys_without_cli_navigation() -> Result<()> {
+        let mut world = Compiler::new(
+            Path::new(env!("CARGO_MANIFEST_DIR")),
+            &[Feature::Html, Feature::Bundle],
+            false,
+        )?;
+        let bundle = world.compile::<typst_bundle::Bundle>("tests/fixtures/manual.typ")?;
+        let files =
+            typst_bundle::export(&bundle, &Default::default()).map_err(|e| anyhow!("{e:?}"))?;
+        let files: HashMap<_, _> = files
+            .into_iter()
+            .map(|(path, data)| (path.get_without_slash().to_string(), data))
+            .collect();
+        let html = |path: &str| std::str::from_utf8(files[path].as_slice()).unwrap();
+        let guide = html("index.html");
+        assert!(!guide.contains("data-edition"));
+        assert!(guide.contains(r#"href="_typdoc/style.css""#));
+        assert!(html("api/paint/index.html").contains(r#"src="../../_typdoc/site.js""#));
+        assert_eq!(
+            files["_typdoc/style.css"].as_slice(),
+            include_bytes!("../package/style.css")
+        );
+        let specs: Vec<serde_json::Value> = serde_json::from_str(html("examples.json"))?;
+        assert_eq!(specs.len(), 3);
+        assert_eq!(guide.matches("data-typdoc-preview").count(), 2);
+        for (i, spec) in specs.iter().take(2).enumerate() {
+            assert!(guide.contains(&format!(r#"data-typdoc-preview="{i}""#)));
+            let key: serde_json::Value = serde_json::from_str(spec["preview"].as_str().unwrap())?;
+            assert_eq!(key, serde_json::json!([spec["main"], spec["files"]]));
+        }
+        assert_ne!(specs[0]["preview"], specs[1]["preview"]);
+        assert!(specs[2]["preview"].is_null());
+        Ok(())
+    }
+}

@@ -11,7 +11,13 @@ if (versions) {
   const current = versions.dataset.edition;
   const root = new URL("../", shared);
   const edition = new URL(".", document.querySelector(".guide-link").href);
-  const relative = location.pathname.slice(edition.pathname.length);
+  // The catalog stores filesystem names, while pathname is percent-encoded.
+  let relative = location.pathname.slice(edition.pathname.length);
+  try {
+    relative = decodeURIComponent(relative);
+  } catch {
+    // A malformed escape should not disable navigation and the editor.
+  }
   const route = relative.endsWith("/") ? relative + "index.html" : relative;
   const menu = versions.querySelector("section");
   const selected = menu.querySelector("a");
@@ -38,7 +44,7 @@ if (versions) {
           route.startsWith("api/") && paths.includes("api/index.html") ? "api/index.html" : "index.html";
         const a = document.createElement("a");
         a.textContent = name === "dev" ? "Development" : "v" + name;
-        a.href = new URL(name + "/" + target, root);
+        a.href = new URL(name + "/" + target.split("/").map(encodeURIComponent).join("/"), root);
         a.dataset.samePage = String(target === (route || "index.html"));
         return a;
       }));
@@ -54,6 +60,7 @@ function syncVersions() {
   }
 }
 
+const header = document.querySelector(".site-header");
 const nav = document.querySelector("nav");
 const links = document.querySelector("#links");
 const outline = document.querySelector("aside");
@@ -99,7 +106,8 @@ function layoutSymbol(section) {
   const head = element(doc, 'div', '', 'api-heading')
   const title = section.querySelector('h4')
   if (!title) return
-  const heading = element(doc, 'h1', title.textContent)
+  const heading = element(doc, 'h1')
+  heading.append(...title.childNodes)
   heading.className = title.className
   heading.id = title.id || 'description'
   title.replaceWith(heading)
@@ -128,9 +136,9 @@ function layoutSymbol(section) {
   const parameters = [...section.querySelectorAll('.parameter')]
   for (const [i, arg] of parameters.entries()) {
     const old = arg.querySelector('h6')
-    const key = old.textContent
     const type = old.nextElementSibling
-    const label = element(doc, 'h2', key)
+    const label = element(doc, 'h2')
+    label.append(...old.childNodes)
     const id = old.id || 'parameter-' + i
     label.className = old.className
     label.id = id
@@ -238,9 +246,10 @@ function update() {
   // Several anchors near the bottom can share the same scroll position.
   // Keep the requested heading selected while it is visible there.
   const target = atEnd && main.querySelector(":target");
+  const headerBottom = header.getBoundingClientRect().bottom;
   const current = atEnd ? entries.find(e => e.h === target &&
     e.h.getBoundingClientRect().top >= outline.getBoundingClientRect().top) || entries.at(-1) :
-    entries.findLast(e => e.h.getBoundingClientRect().top <= (innerWidth <= 820 ? 128 : 114)) || entries[0];
+    entries.findLast(e => e.h.getBoundingClientRect().top <= headerBottom + (innerWidth <= 820 ? 61 : 47)) || entries[0];
   if (!current || current === active) return;
   if (guide) {
     if (current.chapter !== active?.chapter) {

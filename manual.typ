@@ -24,14 +24,14 @@ draw two squares of different sizes, then document the `size` argument.
 == Set up the project
 
 Start in a checkout of the #link("https://github.com/alexanderkoller/typdoc")[Typdoc repository]
-with Rust and Cargo installed. The first command installs the program
-that builds the site. The remaining commands create a project and copy
-the Typst package into it so the manual can import it.
+with Rust and Cargo installed. On macOS or Linux, the installer builds
+the program and links the Typst package to this checkout. It checks both
+by building a small manual. Keep the checkout in place while using the
+local package.
 
 ```sh
-cargo install --path . --locked
+./install.sh
 mkdir shapes
-cp -R package shapes/typdoc
 cd shapes
 ```
 
@@ -45,7 +45,7 @@ The second file, *`manual.typ`*, contains the instructions for the reader.
 Here is the complete first version.
 
 ````typ
-#import "typdoc/lib.typ": manual
+#import "@local/typdoc:0.1.0": manual
 #show: manual.with(title: "Shapes")
 
 = Drawing a square
@@ -103,7 +103,7 @@ Reloading the page discards them.
 == Choose the library for your examples
 
 When you adapt Shapes to your own project, keep the two imports distinct.
-The path in `#import "typdoc/lib.typ": manual` locates Typdoc itself.
+The import `#import "@local/typdoc:0.1.0": manual` loads Typdoc itself.
 The `library` argument of `manual` locates the package you are documenting.
 If you move the Shapes function to `src/shapes.typ`, change the show rule
 to match.
@@ -149,7 +149,7 @@ Replace the first import in `manual.typ` with these two lines. Keep the
 show rule and the rest of the guide.
 
 ```typ
-#import "typdoc/lib.typ": manual, api, reference
+#import "@local/typdoc:0.1.0": manual, api, reference
 #import "@preview/tidy:0.4.3"
 ```
 
@@ -202,7 +202,7 @@ supplies this line automatically.
 
 == Give a block a name
 
-Add `define-example` to the list of imports from `"typdoc/lib.typ"`.
+Add `define-example` to the list of imports from `"@local/typdoc:0.1.0"`.
 Insert the following rule and block in the guide, before `#api[`.
 The name `comparison` connects the block to its rule.
 
@@ -360,6 +360,17 @@ Typdoc’s default styles on every web page.
 #show: manual.with(title: "Shapes", css: read("custom.css"))
 ```
 
+To color printed headings, put `#show heading: set text(fill: navy)`
+before the manual rule. For web headings, add `.heading { color: navy; }`
+to the stylesheet. Replacing a guide heading with plain text in a show
+rule can remove its web address and its entry in the navigation.
+
+Put content transformations that should reach all pages before the
+manual rule too. For example, `#show strong: it => [«#it.body»]` in
+that position adds quotation marks in the guide and the API descriptions.
+After the manual rule, the same transformation reaches the following
+guide content and the PDF but misses the separate API web pages.
+
 The PDF begins with the content you write. To give it a separate title,
 add this line immediately after the show rule.
 
@@ -463,7 +474,7 @@ cargo run --locked -- watch manual.typ --out dist/typdoc
   guide uses this import once it includes a reference chapter.
 
   ```typ
-  #import "typdoc/lib.typ": manual, api, reference
+  #import "@local/typdoc:0.1.0": manual, api, reference
   ```
 
   #let docs = tidy.parse-module(read("package/lib.typ"))

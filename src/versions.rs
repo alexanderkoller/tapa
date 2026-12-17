@@ -1,6 +1,7 @@
 //! Assemble a new publication beside the live one. Only the requested
 //! edition is compiled. Existing editions are read-only inputs.
 use anyhow::{Context, Result, ensure};
+use quick_xml::{Reader, events::Event};
 use semver::Version;
 use serde_json::json;
 use std::{
@@ -228,6 +229,42 @@ impl Publication {
     }
 }
 
+// Rewrite only real URL attributes. A listing may itself be teaching readers
+// to write <link href="../_typdoc/...">. Keep all other HTML bytes intact.
+fn root_html(html: &str) -> Result<String> {
+    let mut reader = Reader::from_str(html);
+    reader.config_mut().check_end_names = false;
+    reader.config_mut().allow_dangling_amp = true;
+    let mut output = String::with_capacity(html.len());
+    let mut pos = 0;
+    loop {
+        let tag = match reader.read_event()? {
+            Event::Start(tag) | Event::Empty(tag) => tag,
+            Event::Eof => break,
+            _ => continue,
+        };
+        for attr in tag.html_attributes() {
+            let attr = attr?;
+            if !matches!(attr.key.as_ref(), b"href" | b"src") {
+                continue;
+            }
+            let url = std::str::from_utf8(&attr.value)?;
+            if url.starts_with("../") && url.trim_start_matches("../").starts_with("_typdoc/") {
+                // The slice reader borrows the raw attribute directly from html.
+                ensure!(
+                    html.as_bytes().as_ptr_range().contains(&url.as_ptr()),
+                    "expected borrowed URL"
+                );
+                let at = url.as_ptr() as usize - html.as_ptr() as usize;
+                output.push_str(&html[pos..at]);
+                pos = at + "../".len();
+            }
+        }
+    }
+    output.push_str(&html[pos..]);
+    Ok(output)
+}
+
 // Link immutable files whenever possible. Root HTML is one level closer
 // to the shared assets. All other relative URLs stay edition-local.
 fn copy_tree(from: &Path, to: &Path, home: bool) -> Result<()> {
@@ -254,22 +291,32 @@ fn copy_tree(from: &Path, to: &Path, home: bool) -> Result<()> {
             copy_tree(&source, &target, home)?;
         } else if home && source.extension().is_some_and(|s| s == "html") {
             let html = fs::read_to_string(&source)?;
-            // Change only shared asset URLs, never documentation text or code.
-            let (mut output, mut rest) = (String::new(), html.as_str());
-            while let Some((before, after)) = rest.split_once("../_typdoc/") {
-                output.push_str(before);
-                let prefix = before.trim_end_matches("../");
-                if !prefix.ends_with("href=\"") && !prefix.ends_with("src=\"") {
-                    output.push_str("../");
-                }
-                output.push_str("_typdoc/");
-                rest = after;
-            }
-            output.push_str(rest);
-            fs::write(target, output)?;
+            fs::write(target, root_html(&html)?)?;
         } else if fs::hard_link(&source, &target).is_err() {
             fs::copy(source, target)?;
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn root_copy_adjusts_shared_links_but_preserves_listings_and_edition() -> Result<()> {
+        let source = tempfile::tempdir()?;
+        let home = tempfile::tempdir()?;
+        let file = "api/paint/index.html";
+        fs::create_dir_all(source.path().join("api/paint"))?;
+        let markup = r#"<link href="../../../_typdoc/style.css"><script src="../../../_typdoc/site.js"></script><a href="../../manual.pdf">PDF</a><code>&lt;link href="../../../_typdoc/style.css"></code>"#;
+        fs::write(source.path().join(file), markup)?;
+        copy_tree(source.path(), home.path(), true)?;
+        assert_eq!(
+            fs::read_to_string(home.path().join(file))?,
+            r#"<link href="../../_typdoc/style.css"><script src="../../_typdoc/site.js"></script><a href="../../manual.pdf">PDF</a><code>&lt;link href="../../../_typdoc/style.css"></code>"#
+        );
+        assert_eq!(fs::read_to_string(source.path().join(file))?, markup);
+        Ok(())
+    }
 }

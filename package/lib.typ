@@ -414,7 +414,9 @@
   } else { _plain(it.body) }
   let slug = lower(name).replace(regex("[^\\p{L}\\p{N}_-]+"), "-").trim("-")
   if slug == "" { slug = if section == "symbol" and it.level == 4 { "parameters" } else { "section" } }
-  let id = _unique(ids.get(), slug)
+  // Numbering can move the show rule's context between layout passes.
+  // Read before this heading's own update so it never collides with itself.
+  let id = _unique(ids.at(it.location()), slug)
   ids.update(list => list + (_unique(list, slug),))
   let level = calc.min(6, it.level + 1)
   html.elem("h" + str(level), attrs: (id: id, class: "heading"), {
