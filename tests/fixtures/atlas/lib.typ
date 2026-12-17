@@ -6,6 +6,7 @@
 /// -> content
 #let scale-bar(
   /// Radius of the *outer* circle.
+  /// -> length
   radius: 8pt,
   /// Identifier used when measurements are missing.
   fallback: "uncalibrated_measurement_series",

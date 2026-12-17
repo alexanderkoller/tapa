@@ -57,18 +57,20 @@
   show-parameter-list: (fn, style-args: (:)) => html.elem("div", attrs: (class: "signature"), {
     raw(fn.name + "(")
     for (i, (name, info)) in fn.args.pairs().enumerate() {
-      if i > 0 { [, ] }
-      let arg = raw(name)
-      if info.at("description", default: "") != "" {
-        link(label(style-args.label-prefix + fn.name + "." + name.trim(".")), arg)
-      } else { arg }
-      if "types" in info { [: #info.types.join(" | ")] }
-      if "default" in info {
-        let value = info.default
-        let short = value.len() <= 32 and not value.contains("\n")
-        if "types" in info { [ \= ] } else { [: ] }
-        raw(if short { value } else { "…" })
-      }
+      html.elem("span", attrs: (class: "signature-arg"), {
+        let arg = raw(name)
+        if info.at("description", default: "") != "" {
+          link(label(style-args.label-prefix + fn.name + "." + name.trim(".")), arg)
+        } else { arg }
+        if "types" in info { [: #info.types.join(" | ")] }
+        if "default" in info {
+          let value = info.default
+          let short = value.len() <= 32 and not value.contains("\n")
+          if "types" in info { [ \= ] } else { [: ] }
+          raw(if short { value } else { "…" })
+        }
+        if i + 1 < fn.args.len() { [,] }
+      })
     }
     raw(")")
     if fn.at("return-types", default: none) != none { [ → #fn.return-types.join(" | ")] }

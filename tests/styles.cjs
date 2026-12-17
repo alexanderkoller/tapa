@@ -171,6 +171,16 @@ test('long signatures, tables and running examples stay inside the page across b
         return bad
       })
       if (overflow.length) issues.push({ route, width, overflow })
+      if (route === symbol) {
+        const args = page.locator('.signature-arg')
+        assert.equal(await args.count(), 4)
+        assert.equal(await args.first().textContent(), 'radius: length = 8pt,')
+        const rows = await args.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+        for (const [i, row] of rows.entries()) {
+          assert.equal(row.left, rows[0].left)
+          if (i) assert(row.top >= rows[i - 1].bottom, `Overlapping parameters at ${width}px`)
+        }
+      }
       const narrow = width <= 600 || (width > 820 && width <= 980)
       const pictures = page.locator('figure :is(.preview-wide, .preview-narrow) > svg:visible')
       assert.equal(await pictures.count(), route === 'index.html' ? 2 : 1)
