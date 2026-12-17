@@ -232,6 +232,24 @@ heading elements and their anchors. A rule such as
 `#show heading: it => it.body` after the manual rule removes the heading
 element from the guide, along with its anchor and navigation entry.
 
+Use `navbar` to add inline content after the PDF link on every web page.
+For multiple links, put each `#link` in the same Typst content block.
+This example links to the GitHub repository listed in `typst.toml` and its issue tracker.
+
+```typ
+#let repo = toml("typst.toml").package.repository
+#show: manual.with(
+  title: "Shapes",
+  navbar: [
+    #link(repo)[GitHub ↗]
+    #link(repo + "/issues")[Issues ↗]
+  ],
+)
+```
+
+Tapa hides this content at viewport widths of 440px or less. It never
+appears in the PDF.
+
 Pass `css: read("custom.css")` to `manual.with`. Tapa copies the stylesheet
 into each edition and loads it after the defaults on every page.
 
@@ -241,8 +259,8 @@ into each edition and loads it after the defaults on every page.
 .layout.api.symbol .parameter { border-color: #226855; }
 ```
 
-The header exposes `.header-inner`, `.version`, `.guide-link`, `.api-link`
-and `.pdf-link`. Inside `.layout`, use `.sidebar`, `.search`, `.chapters`,
+The header exposes `.header-inner`, `.version`, `.guide-link`, `.api-link`,
+`.pdf-link` and `.navbar-extra`. Inside `.layout`, use `.sidebar`, `.search`, `.chapters`,
 `.chapter-group`, `.symbols`, `.content` and `.outline`. Style the body with
 `.introduction`, `.heading`, `.example`, `.playground`, `.signature` and
 `.parameter`. The API index has `.layout.api.overview`.

@@ -9,7 +9,7 @@ const { chromium } = require('playwright')
 function checkPrint(file) {
   const text = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' })
   assert.equal(text.split('\f').filter(s => s.trim()).length, 1)
-  assert.doesNotMatch(text, /import|let hidden|color\.txt|\/\/ begin|\/\/ end/)
+  assert.doesNotMatch(text, /GitHub|Issues|import|let hidden|color\.txt|\/\/ begin|\/\/ end/)
   const words = text.replace(/\s+/g, ' ')
   let cursor = 0
   for (const phrase of ['Color guide', '#paint()', 'Blue sample', '#2244cc',
@@ -78,6 +78,10 @@ async function checkWeb(browser, root, width) {
   const fits = async () => {
     await page.evaluate(() => document.fonts.ready)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url())
+    const extras = loc('.pdf-link + .navbar-extra a')
+    assert.deepEqual(await extras.evaluateAll(links => links.map(a => a.href)),
+      ['https://example.org/repo', 'https://example.org/issues'])
+    assert.equal(await extras.first().isVisible(), width > 440)
     assert.deepEqual(await loc('link[rel=stylesheet]').evaluateAll(links =>
       links.map(link => new URL(link.href).pathname.split('/').pop())), ['style.css', 'custom.css'])
   }

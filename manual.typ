@@ -8,7 +8,12 @@
 #set document(title: "Tapa")
 #set page(margin: (x: 25mm, y: 19mm), numbering: "1")
 #set text(size: 10pt)
-#show: manual.with(title: "Tapa", description: summary, library: "examples/minimal/lib.typ")
+#show: manual.with(
+  title: "Tapa",
+  description: summary,
+  navbar: link("https://github.com/alexanderkoller/tapa")[GitHub ↗],
+  library: "examples/minimal/lib.typ",
+)
 #let paged(body) = context if target() == "paged" { body }
 #paged[
   #text(size: 26pt, weight: "bold")[Tapa]
@@ -343,6 +348,23 @@ also has a header and navigation. The `title` argument supplies the site
 name. To add a sentence below the title, set `description`. To design
 the whole opening yourself, supply `introduction` in place of the default
 title and description.
+
+Use `navbar` to add links after the PDF link on every web page.
+For multiple links, put them in a single content block. If `typst.toml`
+lists your GitHub repository, you can link to both the code and the issue tracker.
+
+```typ
+#let repo = toml("typst.toml").package.repository
+#show: manual.with(
+  title: "Shapes",
+  navbar: [
+    #link(repo)[GitHub ↗]
+    #link(repo + "/issues")[Issues ↗]
+  ],
+)
+```
+
+Tapa spaces the links automatically and hides them on screens up to 440 pixels wide.
 
 To change the site’s appearance, save the following rule as `custom.css`
 next to `manual.typ`. It changes the color of the site name.

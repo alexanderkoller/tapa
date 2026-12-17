@@ -429,7 +429,7 @@
 }
 
 // Wrap guide or reference content in the shared navigation and page layout.
-#let _page(title, root, body, section: "guide", custom: false, key: none) = {
+#let _page(title, root, body, navbar: none, section: "guide", custom: false, key: none) = {
   // A chapter moved out of the numbered guide is referenced by its title.
   let ids = state("tapa.anchors." + if key == none { section } else { key }, ("top", "layout", "links", "navigation", "chapters", "menu"))
   show heading: it => _heading(it, section, ids)
@@ -457,6 +457,7 @@
       html.elem("a", attrs: (href: root + "api/index.html", class: "api-link", aria-current: if guide { "false" } else { "page" }))[API #html.elem("span")[reference]]
     }
     #html.elem("a", attrs: (class: "pdf-link", href: root + "manual.pdf"))[PDF ↗]
+    #if navbar != none { html.elem("span", attrs: (class: "navbar-extra"), navbar) }
   ]]
   html.elem("div", attrs: (id: "layout", data-section: section, class: "layout " + if guide { "guide" } else { "api " + section }))[
     #html.elem("nav", attrs: (id: "navigation", class: "sidebar", aria-label: if guide { "Guide" } else { "API reference" }))[
@@ -506,10 +507,10 @@
   }
 }
 
-#let _site(title, body, description, introduction, css) = {
+#let _site(title, body, description, introduction, navbar, css) = {
   let shared = "_tapa/"
   if css != none { asset("custom.css", if type(css) == str { bytes(css) } else { css }) }
-  let page = _page.with(custom: css != none)
+  let page = _page.with(navbar: navbar, custom: css != none)
   for file in ("LibertinusSerif-Regular.otf", "OFL.txt") {
     asset(shared + "fonts/" + file, read("fonts/" + file, encoding: none))
   }
@@ -575,6 +576,10 @@
   description: none,
   /// Custom web introduction replacing the default title and description.
   introduction: none,
+  /// Extra inline content after the PDF link on web pages. For multiple links,
+  /// use one content block, e.g. `[#link(repo)[GitHub] #link(repo + "/issues")[Issues]]`.
+  /// Tapa hides this content at widths of 440px or less.
+  navbar: none,
   /// CSS text or bytes loaded after the default stylesheet on every page.
   css: none,
   /// Library to import for example fences, or none for standalone examples.
@@ -584,6 +589,6 @@
 ) = context {
   let content = define-example("example", library: library, files: files)(body)
   if _target() == "bundle" {
-    _site(title, content, description, introduction, css)
+    _site(title, content, description, introduction, navbar, css)
   } else { content }
 }

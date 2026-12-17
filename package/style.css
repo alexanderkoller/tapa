@@ -51,6 +51,7 @@ header div {
   gap: 26px;
   font-size: 14px;
 }
+.navbar-extra { display: contents; }
 header a {
   white-space: nowrap;
   color: inherit;
@@ -714,7 +715,7 @@ main :is(p, li) code {
   }
 }
 @media (max-width: 440px) {
-  header div > a[href^="https"], header .api-link span {
+  .navbar-extra, header .api-link span {
     display: none;
   }
 }

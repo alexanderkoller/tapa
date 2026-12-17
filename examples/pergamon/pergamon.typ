@@ -11,6 +11,7 @@
 }
 #show: tapa.manual.with(
   title: "Pergamon",
+  navbar: link(pkg.repository)[GitHub ↗],
   introduction: context {
     html.elem("img", attrs: (src: "pergamon-altar.svg", alt: ""))
     html.elem("small", if development { "Unreleased development manual" } else { "Typst package manual · v" + pkg.version })
