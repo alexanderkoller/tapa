@@ -8,14 +8,15 @@
   css: ".introduction { color: #204060 }",
 )
 = Color guide
-#let source = "#import \"paint.typ\": paint\n// begin\n#paint()\n// end"
-#example(source, files: ("color.txt": "#cc2244"), preview: true)
+#let source = "#paint()"
+#let paint = example.with(template: "#import \"paint.typ\": paint\n// example")
+#paint(source, files: ("color.txt": "#cc2244"), preview: true)
 
 == Blue sample
-#example(source, files: ("color.txt": raw("#2244cc", lang: "txt", block: true)), display: "color.txt", preview: true)
+#paint(source, files: ("color.txt": raw("#2244cc", lang: "txt", block: true)), display: "color.txt", preview: true)
 
 == Listing only
-#example("#let hidden = 17\n// begin\n#hidden + 1\n// end")
+#example("#hidden + 1", template: "#let hidden = 17\n// example")
 
 #api[
   = Palette reference

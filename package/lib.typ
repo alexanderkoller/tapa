@@ -66,7 +66,7 @@
       if "default" in info {
         let value = info.default
         let short = value.len() <= 32 and not value.contains("\n")
-        if "types" in info { [ = ] } else { [: ] }
+        if "types" in info { [ \= ] } else { [: ] }
         raw(if short { value } else { "…" })
       }
     }
@@ -122,69 +122,35 @@
 
 #let _text(value) = if type(value) == str { value } else { value.text }
 
-/// Split a runnable program into editor source, visible line ranges and a listing.
-/// The result contains `main` without markers, `focus` as inclusive line
-/// ranges starting at 1, and `excerpt` with common indentation removed.
-///
-/// The definition stays in the program, but the listing contains only
-/// the call. The call occupies line 2 after the markers are removed.
-///
-/// ```tapa
-/// #let parts = split-example(
-///   "#let side = 12pt\n// begin\n#square(size: side)\n// end"
-/// )
-/// #raw(parts.excerpt)
-/// #assert.eq(parts.focus, ((2, 2),))
-/// ```
-/// -> dictionary
-#let split-example(
-  /// Full source with optional standalone `// begin` and `// end` lines.
-  source,
-) = {
-  let lines = ()
-  let focus = ()
-  let start = none
-  for line in source.split("\n") {
-    if line.trim() == "// begin" {
-      assert(start == none, message: "Nested // begin in example")
-      start = lines.len() + 1
-    } else if line.trim() == "// end" {
-      assert(start != none, message: "Unexpected // end in example")
-      assert(start <= lines.len(), message: "Empty example region")
-      focus.push((start, lines.len()))
-      start = none
-    } else {
-      lines.push(line)
-    }
+// Focus uses inclusive, one-based line numbers in the runnable program.
+#let _expand(template, snippet) = {
+  let source = _text(snippet)
+  assert(source.trim() != "", message: "Blank example")
+  let inserted = source.split("\n")
+  if template == none {
+    return (main: source, focus: ((1, inserted.len()),))
   }
-  assert(start == none, message: "Missing // end in example")
-  if focus.len() == 0 { focus.push((1, lines.len())) }
-  let excerpt = focus.map(((first, last)) => {
-    let region = lines.slice(first - 1, last)
-    let content = region.filter(line => line.trim() != "")
-    assert(content.len() > 0, message: "Blank example region")
-    let indent = calc.min(..content.map(line => line.find(regex("^ *")).len()))
-    region.map(line => if line.trim() == "" { "" } else { line.slice(indent) }).join("\n")
-  }).join("\n\n")
-  (main: lines.join("\n"), focus: focus, excerpt: excerpt)
+  let lines = _text(template).split("\n")
+  let slots = lines.enumerate().filter(((i, line)) => line.trim() == "// example")
+  assert.eq(slots.len(), 1, message: "Expected exactly one standalone // example in the template")
+  let (index, slot) = slots.first()
+  let indent = slot.split("//").first()
+  lines.at(index) = inserted.map(line => if line == "" { "" } else { indent + line }).join("\n")
+  (main: lines.join("\n"), focus: ((index + 1, index + inserted.len()),))
 }
 
-/// Run a complete program and show selected lines to readers. Enclose each
-/// excerpt in standalone `// begin` and `// end` lines. Without markers,
-/// the listing shows the whole program. Supply any imports in the program.
-///
-/// Keep the definition of `side` in the program while showing only the
-/// call to `square`. The result below is the listing that readers see.
+/// Show a program or insert the visible snippet into a template.
+/// Supply any imports in the program or template.
 ///
 /// ```tapa
-/// #example(
-///   "#let side = 12pt\n// begin\n#square(size: side)\n// end",
-/// )
+/// #example("#square(size: side)", template: "#let side = 12pt\n// example")
 /// ```
 /// -> content
 #let example(
-  /// Complete main.typ program as text or a raw block.
+  /// Whole program or visible snippet as text or a raw block.
   source,
+  /// Optional program with a standalone `// example` line for the snippet.
+  template: none,
   /// Additional paths mapped to strings or raw blocks.
   files: (:),
   /// Optional auxiliary file to show in place of the excerpt.
@@ -196,13 +162,13 @@
   /// Show the result below the listing when building with the Tapa CLI.
   preview: false,
 ) = context {
-  let program = split-example(_text(source))
+  let program = _expand(template, source)
   let inputs = (:)
   for (path, data) in files {
     assert(path != "main.typ", message: "main.typ is reserved for the example")
     inputs.insert(path, if type(data) == str { data } else { data.text })
   }
-  let listing = if display == none { raw(program.excerpt, lang: lang, block: true) } else {
+  let listing = if display == none { raw(_text(source), lang: lang, block: true) } else {
     let file = files.at(display)
     if type(file) == str { raw(file, block: true) } else { file }
   }
@@ -226,8 +192,7 @@
 
 /// Insert the snippet at the sole standalone marker and preserve indentation.
 ///
-/// Inspect the program that a template produces. The two markers enclose
-/// the inserted line so that `split-example` can recover the listing.
+/// The returned source is ready to compile.
 ///
 /// ```tapa
 /// #let program = expand-example(
@@ -242,27 +207,18 @@
   template,
   /// Visible snippet as text or a raw block.
   snippet,
-) = {
-  let lines = _text(template).split("\n")
-  let slots = lines.filter(line => line.trim() == "// example")
-  assert.eq(slots.len(), 1, message: "Expected exactly one standalone // example in the template")
-  let indent = slots.first().split("//").first()
-  let inserted = ("// begin", .._text(snippet).split("\n"), "// end")
-  lines.map(line => if line == slots.first() {
-    inserted.map(s => if s == "" { "" } else { indent + s }).join("\n")
-  } else { line }).join("\n")
-}
+) = _expand(template, snippet).main
 
 #let _render(rule, source) = {
   let files = rule.files
-  let code = if rule.file == none {
-    expand-example(rule.template, source)
+  let prefix = if rule.library == none { "" } else { "#import " + repr(rule.library) + ": *\n" }
+  let template = prefix + _text(rule.template)
+  if rule.file == none {
+    example(source, template: template, lang: rule.lang, files: files, preview: rule.preview)
   } else {
     files.insert(rule.file, raw(_text(source), lang: rule.lang, block: true))
-    _text(rule.template)
+    example(template, files: files, display: rule.file, preview: rule.preview)
   }
-  let prefix = if rule.library == none { "" } else { "#import " + repr(rule.library) + ": *\n" }
-  example(prefix + code, lang: rule.lang, files: files, display: rule.file, preview: rule.preview)
 }
 
 #let _apply(rules, body) = {

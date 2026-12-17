@@ -254,18 +254,16 @@ precede that call even if the website displays the example on another page.
 
 == Show part of a single program
 
-For a single example, add `example` to the import from Tapa and give it
-the complete program, including imports. Put `// begin` and `// end` on
-separate lines around the portion to display. The function defaults to
-a listing alone. Pass `preview: true` to show the result as well.
+Pass a snippet to `example` and put its setup in `template`. The
+standalone `// example` line marks where the snippet runs. Omit
+`template` to show the whole program. Pass `preview: true` to show
+the result below the listing.
 
 ````typ
-#example(```typ
+#example("#tile(size: 2 * side)", template: ```typ
   #import "lib.typ": *
   #let side = 16pt
-  // begin
-  #tile(size: 2 * side)
-  // end
+  // example
   ```, preview: true)
 ````
 
@@ -536,9 +534,7 @@ cargo run --locked -- watch manual.typ --out dist/tapa
 
   #paged(pagebreak(weak: true))
   == Process example source
-  If you are building your own listing, use `expand-example` to insert
-  a snippet into a template and `split-example` to recover the program
-  and the lines to display.
+  Use `expand-example` to get the complete source for a custom listing.
 
-  #group("expand-example", "split-example")
+  #group("expand-example")
 ]

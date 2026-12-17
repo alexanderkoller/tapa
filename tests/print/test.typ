@@ -4,7 +4,7 @@
 = Drawing
 #code(raw("#let side = 18pt", lang: "typ", block: true))
 #preview(inset: 5pt, stroke: 1pt + navy)[#square(size: 18pt, fill: teal)]
-#example("#let side = 24pt\n// begin\n#square(size: side)\n// end")
+#example("#square(size: side)", template: "#let side = 24pt\n// example")
 #api[
   = Parameters
   The side length is a length.

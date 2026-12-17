@@ -24,7 +24,7 @@
 = Field notes <sec:field>
 Read the *scale* before recording each point. See @details.
 
-#example("#let ink = navy\n// begin\n#circle(radius: 8pt, fill: ink)\n// end", preview: true)
+#example("#circle(radius: 8pt, fill: ink)", template: "#let ink = navy\n// example", preview: true)
 
 #let paragraph = [Record the location, time and distance for each sample. Keep the original reading in your field notes.]
 #for i in range(5) [#paragraph #parbreak()]

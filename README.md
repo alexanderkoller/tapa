@@ -337,7 +337,8 @@ becomes the editable CSV file and the template is the entire Typst program
 without a marker. Supply other files with `files:` as needed.
 
 For a one-off full program, `example(source)` accepts text or a raw block.
-Standalone `// begin` and `// end` lines mark visible excerpts. This lower-level
+To show a snippet, pass it as `source` and put the surrounding program in
+`template:` with one standalone `// example` line. This lower-level
 helper defaults to listing only. Enable `preview: true` to include output,
 or use `preview[...]` directly for an illustration in the manual's context.
 
@@ -435,7 +436,7 @@ undo, reset, reopening edits and isolation of input files between examples.
 ## Provenance
 
 The MIT-licensed example and initial helpers come from Pergamon at e6b4731.
-The manual copy adapts the helpers and uses named fences for two citation examples. The browser assets in runtime/ include the compiler and renderer
+The manual copy adapts the helpers and uses named fences for runnable examples. The browser assets in runtime/ include the compiler and renderer
 from @myriaddreamin/typst-ts-web-compiler and typst-ts-renderer 0.7.0
 (Apache-2.0) and the Libertinus Serif (OFL) and DejaVu Sans Mono fonts from typst-assets. Their licenses are included.
 The binary embeds these assets so contributors can build without npm.

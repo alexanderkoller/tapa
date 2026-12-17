@@ -192,17 +192,7 @@ mod tests {
         let entry = "invalid.typ";
         let file = id(entry)?;
         for (call, message) in [
-            (r#"split-example("// end")"#, "Unexpected // end"),
-            (r#"split-example("// begin\nx")"#, "Missing // end"),
-            (r#"split-example("// begin\n// begin")"#, "Nested // begin"),
-            (
-                r#"split-example("// begin\n// end")"#,
-                "Empty example region",
-            ),
-            (
-                r#"split-example("// begin\n   \n// end")"#,
-                "Blank example region",
-            ),
+            (r#"example("   ")"#, "Blank example"),
             (
                 r#"expand-example("x // example", "x")"#,
                 "Expected exactly one standalone",

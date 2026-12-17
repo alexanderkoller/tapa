@@ -57,7 +57,17 @@ fn pergamon() {
     );
     let examples: Vec<serde_json::Value> =
         serde_json::from_slice(&fs::read(dir.join("examples.json")).unwrap()).unwrap();
-    assert_eq!(examples.len(), 36);
+    let reference = fs::read_to_string(dir.join("api/format-reference/index.html")).unwrap();
+    let signature = reference
+        .split_once(r#"class="signature">"#)
+        .unwrap()
+        .1
+        .split_once("</div>")
+        .unwrap()
+        .0;
+    assert!(signature.contains(": bool = <code>true</code>"));
+    assert!(!signature.contains("<h2"));
+    assert_eq!(examples.len(), 37);
     let mut json = String::new();
     flate2::read::GzDecoder::new(fs::File::open(dir.join("index.figures.json.gz")).unwrap())
         .read_to_string(&mut json)
@@ -148,7 +158,7 @@ fn pergamon() {
             }
         }
     }
-    assert_eq!(slots, (0..36).collect());
+    assert_eq!(slots, (0..37).collect());
     println!("Checked {links} internal links");
 }
 
